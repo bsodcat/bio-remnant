@@ -176,6 +176,27 @@ class MenuList:
                 return i
         return None
 
+    def arrow_at(self, event) -> tuple[Any, int] | None:
+        """A left click on a row's '◄' / '►' value arrows: (row key, -1 or +1), else None.
+        Each arrow's hot zone is the arrow and the space beside it."""
+        if not (isinstance(event, tcod.event.MouseButtonDown) and event.button == tcod.event.MouseButton.LEFT):
+            return None
+        pos = mouse_pos(event)
+        i = self.row_at(*pos) if pos else None
+        if i is None or not self.rows[i].enabled:
+            return None
+        row = self.rows[i]
+        if not (row.right.startswith("◄") and row.right.endswith("►")):
+            return None
+        x, _, w, _ = self.rect
+        left = x + w - len(row.right)              # where '◄' is drawn
+        self.cursor = i
+        if left <= pos[0] <= left + 1:
+            return row.key, -1
+        if x + w - 2 <= pos[0] <= x + w - 1:
+            return row.key, 1
+        return None
+
     def handle(self, event) -> Any:
         """Returns the chosen row's key on Enter/click, else None."""
         if isinstance(event, tcod.event.KeyDown):

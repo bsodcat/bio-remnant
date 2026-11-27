@@ -411,6 +411,42 @@ class UITests(unittest.TestCase):
         self.send(ev_key(K.RIGHT))
         self.assertEqual(s.font_scale, 2)
 
+    def test_value_arrows_follow_direction(self):
+        """Every option shows ◄ value ►; clicking ◄ steps back and ► steps forward."""
+        from game.ui.title import NewGameScreen, OptionsScreen, TitleScreen
+        s = self.app.settings
+        self.app.push(OptionsScreen(self.app))
+        self.frame()
+        opts = self.app.top
+
+        def arrow_xy(key, side):
+            i = next(i for i, r in enumerate(opts.menu.rows) if r.key == key)
+            row = opts.menu.rows[i]
+            self.assertTrue(row.right.startswith("◄") and row.right.endswith("►"), row.right)
+            x, y, w, _ = opts.menu.rect
+            return (x + w - len(row.right) if side < 0 else x + w - 1), y + i - opts.menu.scroll
+
+        shake = s.screen_shake
+        self.send(ev_click(*arrow_xy("screen_shake", -1)))
+        self.assertEqual(s.screen_shake, not shake)
+        self.send(ev_click(*arrow_xy("font_size", -1)))
+        self.assertEqual(s.font_size, 14)                 # 16 -> back to 14
+        self.send(ev_click(*arrow_xy("font_size", 1)), ev_click(*arrow_xy("font_size", 1)))
+        self.assertEqual(s.font_size, 18)                 # 14 -> 16 -> 18
+        self.send(ev_key(tcod.event.KeySym.ESCAPE))
+        # New game: difficulty
+        self.app.push(TitleScreen(self.app))
+        self.frame()
+        self.app.push(NewGameScreen(self.app, self.app.top.backdrop))
+        self.frame()
+        ng = self.app.top
+        x, y, w, _ = ng.menu.rect
+        right = ng.menu.rows[0].right
+        self.send(ev_click(x + w - len(right), y))
+        self.assertEqual(ng.diff, 0)                      # Hardened -> Survivor
+        self.send(ev_click(x + w - 1, y), ev_click(x + w - 1, y))
+        self.assertEqual(ng.diff, 2)                      # -> Hardened -> Nightmare
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -231,6 +231,11 @@ class NewGameScreen(State):
                 if event.sym == KeySym.BACKSPACE:
                     self.seed = self.seed[:-1]
                     return
+        arrow = self.menu.arrow_at(event)
+        if arrow and arrow[0] == "diff":
+            self.diff = (self.diff + arrow[1]) % len(DIFFICULTIES)
+            self.build()
+            return
         key = self.menu.handle(event)
         if key == "diff":
             self.diff = (self.diff + 1) % len(DIFFICULTIES)
@@ -262,7 +267,7 @@ class NewGameScreen(State):
         for i, line in enumerate(wrap(DIFF_TEXT[diff], w - 8)):
             console.print(x + 4, 24 + i, line, fg=C.UI_DIM)
         console.print(x + 4, 31, "The seed decides the ship's layout, crew, and codes.", fg=C.UI_DIM)
-        console.print(x + 4, 32, "←→ change difficulty · type digits on the seed row", fg=C.UI_DIM)
+        console.print(x + 4, 32, "←→ / ◄ ► difficulty · type digits on the seed row", fg=C.UI_DIM)
 
 
 class OptionsScreen(State):
@@ -275,7 +280,7 @@ class OptionsScreen(State):
 
     def build(self) -> None:
         s = self.app.settings
-        onoff = lambda v: "ON" if v else "off"
+        onoff = lambda v: "◄  ON ►" if v else "◄ off ►"     # same width, so the arrows line up
         rows = [Row("Fullscreen  (F11)", "fullscreen", right=onoff(s.fullscreen)),
                 Row("Font  (Enter: list)", "font", right=f"◄ {s.font} ►"),
                 Row("Font size" if not self.fonts.info.bitmap else "Font zoom", "font_size",
@@ -333,6 +338,10 @@ class OptionsScreen(State):
             if cur and cur != "back" and event.sym in LEFT_KEYS | RIGHT_KEYS:
                 self.change(cur, 1 if event.sym in RIGHT_KEYS else -1)
                 return
+        arrow = self.menu.arrow_at(event)            # clicking ◄ steps back, ► steps forward
+        if arrow:
+            self.change(arrow[0], arrow[1])
+            return
         key = self.menu.handle(event)
         if key == "back":
             self.close()
@@ -358,7 +367,7 @@ class OptionsScreen(State):
         err = self.fonts.error
         if err:
             console.print(x + 3, y + h - 3, err[: w - 6], fg=C.WARN)
-        console.print(x + 3, y + h - 2, "Enter/click toggle · ←→ change · Esc back", fg=C.UI_DIM)
+        console.print(x + 3, y + h - 2, "Enter/click toggle · ←→ or ◄ ► change · Esc back", fg=C.UI_DIM)
 
 
 def current_fonts(app) -> F.FontManager:
