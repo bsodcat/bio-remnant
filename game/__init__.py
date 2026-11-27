@@ -20,4 +20,4 @@ Package map (grep for "tcod:" to find every place a tcod feature is used):
 """
 
 NAME = "BIO-REMNANT"
-__version__ = "0.2.2"
+__version__ = "0.2.3"
