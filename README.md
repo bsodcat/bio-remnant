@@ -6,6 +6,21 @@ You're the last living crew member of the deep-salvage ship **DSV CALDERA VANE**
 brought back from Kessra IV is loose in the ducts. You can't kill it. Hack your way through a
 locked-down ship, arm the reactor's self-destruct, and reach the shuttle before it goes up.
 
+![Out of quarantine on Deck B: flashlight on, the motion tracker picking up movement](docs/screenshots/game.png)
+
+**Windows:** download `bio-remnant.exe` from the [latest release](../../releases/latest) and run it.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Title screen: the NOSTROMO, about to pull away from the gas giant](docs/screenshots/title.png) | ![Deck map](docs/screenshots/map.png) |
+| Title: the NOSTROMO pulls away and shrinks into the dark | Deck map: explored rooms, locks, lifts and terminals |
+| ![Signal Lattice door hack](docs/screenshots/hack-lattice.png) | ![Observation terminal](docs/screenshots/terminal.png) |
+| Splicer **Signal Lattice**: pick the glyphs in order before the window closes | Crew terminals: logs, codes and systems (ship time keeps running) |
+| ![Main breaker conduit puzzle](docs/screenshots/conduit.png) | ![The same corridor in the IBM VGA 9x16 ROM font](docs/screenshots/game-vga9x16.png) |
+| Conduit routing: rotate pipes to bring the breaker back | Options > Font: the same corridor in the IBM VGA 9x16 ROM font |
+
 ## Run
 
 ```

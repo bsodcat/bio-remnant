@@ -79,7 +79,7 @@ class SpritePresenter:
         if not self.active:
             return self.context.convert_event(event)              # tcod: pixel -> tile coordinates
         pos = getattr(event, "position", None)
-        if pos is None or not isinstance(event, tcod.event.MouseState):
+        if pos is None:                       # motion, button down/up and wheel all carry one
             return event
         lx, ly = self.renderer.coordinates_from_window((pos[0], pos[1]))   # window -> console pixels
         out = copy.copy(event)
