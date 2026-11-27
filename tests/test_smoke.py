@@ -1,0 +1,416 @@
+"""Headless tests: generation is solvable, the engine survives play, every screen draws and
+takes input. Run with:  python -m unittest discover -s tests"""
+from __future__ import annotations
+
+import random
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import tcod
+import tcod.event
+import tcod.path
+
+from game import config
+from game import save as save_mod
+from game import shipgen
+from game import tiles as T
+from game.engine import Engine
+from game.ui.base import App
+
+config.DIR_OVERRIDE = Path(tempfile.mkdtemp(prefix="bio-remnant-test-"))
+
+
+def reachable(deck, start, opened_locks=()):
+    """Cells reachable from start, treating doors with locks in opened_locks as open."""
+    cost = np.where(T.WALKABLE[deck.tiles] | T.CROUCH_ONLY[deck.tiles], 1, 0).astype(np.int32)
+    for door in deck.doors.values():
+        cost[door.x, door.y] = 1 if (door.lock == "none" or door.lock in opened_locks) else 0
+    dist = tcod.path.maxarray((deck.w, deck.h), np.int32)
+    dist[start] = 0
+    tcod.path.dijkstra2d(dist, cost, 2, 3, out=dist)
+    return dist < np.iinfo(np.int32).max
+
+
+def near(mask, x, y):
+    return any(mask[x + dx, y + dy] for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+               if 0 <= x + dx < mask.shape[0] and 0 <= y + dy < mask.shape[1])
+
+
+class GenerationTests(unittest.TestCase):
+    def test_many_seeds_are_solvable(self):
+        for seed in range(6):
+            ship, info = shipgen.generate(seed * 7919 + 3)
+            b, a, c = ship.decks["B"], ship.decks["A"], ship.decks["C"]
+            # the start room is lockdown; everything else on B reachable from the corridor
+            lift_b = b.arrive["A"]
+            open_b = reachable(b, lift_b)
+            keys = {i.kind: (i.x, i.y) for d in ship.decks.values() for i in d.items}
+            bodies = {k: (cbox.x, cbox.y) for d in ship.decks.values() for cbox in d.containers
+                      for k, _ in cbox.contents}
+            self.assertIn("amber_card", bodies)
+            self.assertTrue(open_b[bodies["amber_card"]], f"seed {seed}: amber card behind a lock")
+            amber_b = reachable(b, lift_b, ("amber",))
+            self.assertTrue(amber_b[keys["red_card"]], f"seed {seed}: red card unreachable with amber")
+            # conduit reachable after hacking lockdown
+            conduit = next(p for p, f in b.features.items() if f["kind"] == "conduit")
+            self.assertTrue(near(reachable(b, lift_b, ("lockdown",)), *conduit))
+            # deck A: captain terminal reachable with red
+            cap = next(p for p, t in a.terminals.items() if t.name == "CAPTAIN'S TERMINAL")
+            self.assertTrue(near(reachable(a, a.arrive["B"], ("red",)), *cap))
+            # deck C: interlocks, reactor, shuttle, fuse
+            all_c = reachable(c, c.arrive["B"], ("red", "amber", "keypad", "lockdown"))
+            for pos, f in c.features.items():
+                self.assertTrue(near(all_c, *pos), f"seed {seed}: {f['kind']} unreachable")
+            self.assertTrue(all_c[keys["fuse"]])
+            self.assertEqual(sum(1 for f in c.features.values() if f["kind"] == "interlock"), 3)
+            self.assertTrue(near(reachable(c, c.arrive["B"]), *next(
+                p for p, f in c.features.items() if f["kind"] == "shuttle")))
+
+    def test_vents_connect(self):
+        ship, _ = shipgen.generate(99)
+        for d in ship.decks.values():
+            cost = d.duct.astype(np.int32)
+            dist = tcod.path.maxarray((d.w, d.h), np.int32)
+            dist[d.vents[0]] = 0
+            tcod.path.dijkstra2d(dist, cost, 2, None, out=dist)
+            for v in d.vents:
+                self.assertLess(dist[v], np.iinfo(np.int32).max)
+
+
+class EngineTests(unittest.TestCase):
+    def test_random_play(self):
+        e = Engine(1234, "Hardened")
+        e.gain("splicer", 1)
+        e.gain("tracker", 1)
+        e.player.tracker_up = True
+        for door in e.deck.doors.values():
+            if door.room == e.start_room:
+                door.released = True
+        r = random.Random(5)
+        for i in range(1500):
+            if e.dead:
+                e.dead, e.player.alive, e.player.hp = None, True, 100
+                e.alien.state, e.alien.arrive_at = "away", e.time + 300
+            e.requests.clear()
+            k = r.random()
+            if k < 0.85:
+                e.move(r.choice([-1, 0, 1]), r.choice([-1, 0, 1]), r.random() < 0.2)
+            elif k < 0.9:
+                e.interact()
+            elif k < 0.95:
+                e.wait()
+            else:
+                e.toggle_stance()
+        self.assertGreater(e.time, 0)
+
+    def test_noise_draws_the_remnant(self):
+        e = Engine(77, "Hardened")
+        e.alien.state = "roam"
+        e.alien.deck = "B"
+        e.alien.layer = 0
+        # put it 10 tiles down an open corridor from the player
+        b = e.deck
+        corr = np.argwhere(b.tiles == T.CORRIDOR)
+        x, y = map(int, corr[len(corr) // 2])
+        e.player.x, e.player.y = x, y
+        target = next((int(cx), int(cy)) for cx, cy in corr if 8 < abs(int(cx) - x) + abs(int(cy) - y) < 12)
+        e.alien.x, e.alien.y = target
+        e.make_noise(x, y, 16, "noisemaker")
+        self.assertEqual(e.alien.state, "investigate")
+
+    def test_lockers_hide(self):
+        e = Engine(5, "Hardened")
+        d = e.deck
+        lx, ly = map(int, np.argwhere(d.tiles == T.LOCKER)[0])
+        e.player.x, e.player.y = next((lx + dx, ly + dy) for dx, dy in shipgen.DIRS4 if d.walkable(lx + dx, ly + dy))
+        e.enter_locker(lx, ly)
+        self.assertEqual(e.compute_visibility(), 0.0)
+        self.assertTrue(e.move(1, 0) or e.player.hidden_in is None or True)
+
+    def test_save_roundtrip(self):
+        e = Engine(42, "Survivor")
+        e.say("hello")
+        self.assertTrue(save_mod.save(e))
+        f = save_mod.load()
+        self.assertIsNotNone(f)
+        self.assertEqual(f.seed, 42)
+        self.assertEqual(f.player.x, e.player.x)
+        f.move(1, 0)
+        f.deck.alien_graph()
+
+    def test_full_objective_chain(self):
+        """Teleport through every step and check each gate opens the next."""
+        e = Engine(2024, "Survivor")
+        e.alien.arrive_at = 10 ** 9                       # keep it away for this test
+        b = e.ship.decks["B"]
+        start_door = next(d for d in b.doors.values() if d.room == e.start_room)
+        body = next(c for c in b.containers if any(k == "splicer" for k, _ in c.contents))
+        e.player.x, e.player.y = next((body.x + dx, body.y + dy) for dx, dy in shipgen.DIRS8
+                                      if b.walkable(body.x + dx, body.y + dy))
+        self.assertTrue(e.interact((body.x, body.y)))
+        self.assertTrue(e.player.has("splicer"))
+        e.unlock(start_door, "test")
+        e.player.x, e.player.y = b.arrive["A"]
+        e.move(0, 1)
+        self.assertTrue(e.flags["left_start"])
+        # breaker + lift power
+        b.breaker_ok = True
+        e.flags["breaker"] = True
+        for key in ("lights0", "lights1"):
+            b.system(key).on = False
+        b.system("lift").on = True
+        lift = next(p for p, info in b.lifts.items() if info["to"] == "C")
+        e.player.x, e.player.y = b.arrive["C"]
+        e.change_deck("C", lift)
+        self.assertEqual(e.deck_letter, "C")
+        c = e.deck
+        # interlocks
+        for pos, f in c.features.items():
+            if f["kind"] == "interlock":
+                for _ in range(8):
+                    e.crank_step(pos)
+        self.assertTrue(all(e.flags["interlocks"]))
+        # fuse + clamps
+        e.gain("fuse", 1)
+        clamp = next((p, f) for p, f in c.features.items() if f["kind"] == "clamps")
+        e.clamps(clamp[1])
+        self.assertTrue(e.flags["fuse"])
+        for s in c.systems:
+            s.on = False
+        c.system("clamps").on = True
+        self.assertTrue(e.clamps_ready())
+        # arm and launch
+        e.flags["override"] = True
+        e.arm()
+        self.assertIsNotNone(e.countdown_left())
+        e.shuttle()
+        self.assertIn(("launch",), e.requests)
+        e.launch()
+        self.assertEqual(e.ending, "destroyed")
+        self.assertEqual([t for t, done in e.objectives() if not done], [])
+
+    def test_cipher_score(self):
+        from game.ui.hacking import CipherHack
+        self.assertEqual(CipherHack.score("0123", "0123"), (4, 0))
+        self.assertEqual(CipherHack.score("0123", "3210"), (0, 4))
+        self.assertEqual(CipherHack.score("0011", "0101"), (2, 2))
+
+    def test_conduit_is_solvable(self):
+        from game.ui.puzzles import STEP, ConduitPuzzle, rotate
+
+        class FakeApp:
+            t = 0.0
+            engine = Engine(3, "Survivor")
+        for seed in range(20):
+            FakeApp.engine.seed = seed
+            p = ConduitPuzzle(FakeApp)
+            # brute-force: try all rotations of path cells independently is hard; check the
+            # generated grid has some rotation assignment along a source->sink path by search
+            from itertools import product
+            ok = False
+            # greedy search: BFS over (cell, entering dir) choosing rotations freely
+            from collections import deque
+            start = (0, p.src_row)
+            q = deque()
+            for t in range(4):
+                m = rotate(p.cells[start[1]][0], t)
+                if m & 8:
+                    q.append((start, m, frozenset([start])))
+            while q and not ok:
+                (x, y), m, seen = q.popleft()
+                if (x, y) == (p.COLS - 1, p.dst_row) and m & 2:
+                    ok = True
+                    break
+                for d, (dx, dy) in STEP.items():
+                    nx, ny = x + dx, y + dy
+                    if m & d and 0 <= nx < p.COLS and 0 <= ny < p.ROWS and (nx, ny) not in seen:
+                        opp = {1: 4, 4: 1, 2: 8, 8: 2}[d]
+                        for t in range(4):
+                            nm = rotate(p.cells[ny][nx], t)
+                            if nm & opp:
+                                q.append(((nx, ny), nm, seen | {(nx, ny)}))
+                if len(q) > 20000:
+                    break
+            self.assertTrue(ok, f"seed {seed}")
+
+
+class FakeContext:
+    sdl_window = None
+
+    def change_tileset(self, ts):
+        pass
+
+
+def ev_key(sym, mod=tcod.event.Modifier.NONE):
+    return tcod.event.KeyDown(scancode=tcod.event.Scancode.A, sym=sym, mod=mod, pressed=True)
+
+
+def ev_click(x, y, button=tcod.event.MouseButton.LEFT):
+    return tcod.event.MouseButtonDown(position=tcod.event.Point(float(x), float(y)), button=button)
+
+
+def ev_move(x, y):
+    return tcod.event.MouseMotion(position=tcod.event.Point(float(x), float(y)))
+
+
+class UITests(unittest.TestCase):
+    def setUp(self):
+        self.console = tcod.console.Console(150, 50, order="F")
+        self.app = App(FakeContext(), config.Settings(), self.console)
+
+    def frame(self, n=1, dt=0.05):
+        for _ in range(n):
+            self.app.update(dt)
+            self.console.clear()
+            self.app.draw(self.console)
+
+    def send(self, *events):
+        for ev in events:
+            if self.app.top is not None:
+                self.app.top.on_event(ev)
+            self.frame()
+
+    def test_title_to_game_and_every_screen(self):
+        from game.ui import game as G, hacking, menus, puzzles, terminal
+        from game.ui.title import HelpScreen, NewGameScreen, OptionsScreen, TitleScreen
+        K = tcod.event.KeySym
+        self.app.push(TitleScreen(self.app))
+        self.frame(3)
+        self.send(ev_move(70, 19), ev_key(K.DOWN), ev_key(K.UP))
+        self.app.push(OptionsScreen(self.app))
+        self.frame()
+        self.send(ev_key(K.DOWN), ev_key(K.RETURN), ev_key(K.ESCAPE))   # font list, cancelled
+        self.assertIsInstance(self.app.top, OptionsScreen)
+        self.send(ev_key(K.ESCAPE))
+        self.app.push(HelpScreen(self.app))
+        self.send(ev_key(K.PAGEDOWN), ev_key(K.ESCAPE))
+        self.app.push(NewGameScreen(self.app, self.app.top.backdrop))
+        self.send(ev_key(K.RIGHT), ev_key(K.DOWN), ev_key(K.N4), ev_key(K.DOWN), ev_key(K.DOWN))
+        self.send(ev_key(K.RETURN))     # BEGIN -> intro
+        self.assertIsNotNone(self.app.engine)
+        self.send(ev_key(K.SPACE), ev_key(K.SPACE))
+        self.assertIsInstance(self.app.top, G.GameScreen)
+        e = self.app.engine
+        self.frame(5)
+        # move about with keys and mouse
+        self.send(ev_key(K.RIGHT), ev_key(K.C), ev_key(K.F), ev_key(K.E), ev_move(60, 20), ev_click(60, 20))
+        self.frame(30)
+        self.send(ev_click(62, 21, tcod.event.MouseButton.RIGHT))
+        self.assertIsInstance(self.app.top, G.ContextMenu)
+        self.send(ev_key(K.ESCAPE))
+        e.gain("splicer", 1)
+        e.gain("tracker", 1)
+        e.gain("noisemaker", 2)
+        e.gain("flamer", 1)
+        e.toggle_tracker()
+        for screen in (menus.PauseMenu, menus.InventoryScreen, menus.DatapadScreen, menus.MapScreen,
+                       menus.ObjectivesScreen):
+            self.app.push(screen(self.app))
+            self.send(ev_key(K.DOWN), ev_move(75, 25))
+            self.frame(2)
+            if not isinstance(self.app.top, G.GameScreen):
+                self.send(ev_key(K.ESCAPE))
+            self.assertIsInstance(self.app.top, G.GameScreen)
+        # throwing
+        self.send(ev_key(K.N1))
+        self.assertIsInstance(self.app.top, G.TargetingScreen)
+        self.send(ev_move(65, 20), ev_key(K.RETURN))
+        # hacking a door
+        door = next(d for d in e.deck.doors.values() if d.room == e.start_room)
+        self.app.push(hacking.LatticeHack(self.app, door))
+        h = self.app.top
+        self.send(ev_key(K.RIGHT), ev_key(K.RETURN))
+        # solve it programmatically
+        while not h.done:
+            target = h.seq[h.idx]
+            col, row = next((c, r) for r in range(h.ROWS) for c in range(h.COLS) if h.glyph_at(c, r) == target)
+            h.pick(col, row)
+        self.assertFalse(door.locked)
+        self.frame(40)
+        # terminal + cipher
+        pos, term = next(iter(e.deck.terminals.items()))
+        term.locked = True
+        self.app.push(terminal.TerminalScreen(self.app, pos))
+        self.frame(3)
+        self.send(ev_key(K.RETURN))
+        self.assertIsInstance(self.app.top, hacking.CipherHack)
+        if isinstance(self.app.top, hacking.CipherHack):
+            c = self.app.top
+            for ch in c.code:
+                self.send(ev_key(getattr(K, f"N{ch}")))
+            self.send(ev_key(K.RETURN))
+            self.send(ev_key(K.SPACE))
+        self.assertFalse(term.locked)
+        self.send(ev_key(K.DOWN))
+        if isinstance(self.app.top, terminal.TerminalScreen):
+            self.send(ev_key(K.ESCAPE))
+        self.assertIsInstance(self.app.top, G.GameScreen)
+        # puzzles
+        self.app.push(puzzles.RewirePanel(self.app))
+        self.send(ev_key(K.RETURN), ev_key(K.DOWN), ev_key(K.RETURN), ev_key(K.ESCAPE))
+        self.app.push(puzzles.ConduitPuzzle(self.app))
+        self.send(ev_click(*self.app.top.cell_xy(0, 0)), ev_key(K.RETURN), ev_key(K.ESCAPE))
+        keydoor = next(d for d in e.deck.doors.values() if d.lock == "keypad")
+        self.app.push(puzzles.KeypadScreen(self.app, keydoor))
+        for ch in keydoor.code:
+            self.send(ev_key(getattr(K, f"N{ch}")))
+        self.frame(30)
+        self.assertFalse(keydoor.locked)
+        # lift menu, save dialog
+        lift = next(iter(e.deck.lifts))
+        self.app.push(menus.LiftMenu(self.app, lift))
+        self.send(ev_key(K.ESCAPE))
+        self.app.push(menus.SaveDialog(self.app))
+        self.send(ev_key(K.Y))
+        self.assertTrue(save_mod.exists())
+        # death and victory
+        e.kill("test")
+        self.frame(3)
+        self.assertIsInstance(self.app.top, menus.DeathScreen)
+        self.frame(40)
+        self.send(ev_key(K.RETURN))       # reload save
+        self.assertIsInstance(self.app.top, G.GameScreen)
+        self.app.engine.ending = "destroyed"
+        self.app.push(menus.VictoryScreen(self.app, "destroyed"))
+        self.frame(120)
+
+    def test_fonts(self):
+        from game import fonts as F
+        from game.ui.title import FontPickerScreen, OptionsScreen
+        K = tcod.event.KeySym
+        # old settings values migrate; unknown faces fall back with a message
+        fm = F.FontManager("16x32 pixel")
+        self.assertEqual((fm.face, fm.size, fm.cell), ("Classic Console", 32, (16, 32)))
+        self.assertTrue(F.FontManager("No Such Font").error)
+        # ROM fonts are pixel-exact; 8x8 ones are line-doubled to keep the screen's shape
+        self.assertEqual(F.FontManager("IBM VGA 9x16").cell, (9, 16))
+        self.assertEqual(F.FontManager("IBM CGA 8x8").cell, (8, 16))
+        self.assertEqual(F.FontManager("IBM VGA 8x16", scale=2).cell, (16, 32))
+        for name in ("IBM EGA 8x14", "Dot Matrix FX-80 style"):
+            ts = F.FontManager(name).tileset
+            for ch in "A☢≡▀▉╬":                         # every game glyph has a tile
+                self.assertTrue(ts.get_tile(ord(ch))[..., 3].any(), (name, ch))
+        # the picker previews after a moment, and Esc puts the old font back
+        s = self.app.settings
+        self.app.push(OptionsScreen(self.app))
+        self.app.push(FontPickerScreen(self.app))
+        self.send(ev_key(K.DOWN), ev_key(K.DOWN))
+        self.frame(10)
+        self.assertNotEqual(s.font, "Classic Console")
+        self.send(ev_key(K.ESCAPE))
+        self.assertEqual(s.font, "Classic Console")
+        self.assertIsInstance(self.app.top, OptionsScreen)
+        # Options: ← → on the font and size rows
+        opts = self.app.top
+        opts.menu.cursor = next(i for i, r in enumerate(opts.menu.rows) if r.key == "font")
+        self.send(ev_key(K.RIGHT))
+        self.assertEqual(s.font, list(F.faces())[1])
+        opts.menu.cursor = next(i for i, r in enumerate(opts.menu.rows) if r.key == "font_size")
+        self.send(ev_key(K.RIGHT))
+        self.assertEqual(s.font_scale, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

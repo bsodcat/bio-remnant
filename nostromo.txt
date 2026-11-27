@@ -1,0 +1,88 @@
+# NOSTROMO: 78 x 20 text art from tcod-paint. FG/BG rows use NOSTROMO_PALETTE keys; ' ' = no colour.
+NOSTROMO_CHARS = [
+    "                                      _________       _                       ",
+    "                                  ▄▄█════════════╗▄▄▬/                        ",
+    "                           ▄▄▄███╞██▲█████████▒██▄█∩▓▒░░ε                     ",
+    "                         ▐█╡█████╞██▼█▒█████#██████║▓▒▒░Σ                     ",
+    "                          ─▄▄▄──▒▓─────════════════Ü▓▓▒▒ε              _      ",
+    "                               __╒╦═══╩________________▄▄▄▄▄┐_/   _⌐──╛~      ",
+    "                            ▄▄█████___/▒▒▒║▒▒▒██████║██^^^▒▐════o═▀╗  _▄▄▄▀▀▀ ",
+    "                      __▄▄▄████___/█▒▒▒o▒▒▒▒▒███████║████▒▒▐══════║██████│███▌",
+    "             »√^│█▄███████≥___/█████▒████[]███████████o#███▐══▒═══║██•███│█▀▀ ",
+    "       ⌐▄▄▄▄██▒▒│███#║███/\\█████o█▄███◘████████o▒▒▒▒▒██████▐══════║▒██#o█│████",
+    "      «████•██▒▒│██░░║░░/██▌███║█████████████║▒▒‼═╦º▒▒█▒███▐══o═▒═║▒▒████│████",
+    "   ──────≈∞∞≈▒▒▒│▒▒▒▒▒▒/███\\████┌─────────┐███▒▒▒▒██▒██████▄═()═══║▓▓o▒▒○│▀▀  ",
+    "  ___¬╛▀███_____•»»▀▓░/█████▌┌──┴───┘███████∙■▀████████████▐══════║▓▓▓▓▒▒│▓▒▌ ",
+    "     /      ▀███\\▓▓/██▐▄█▀██\\╛_______▒▒▓▓▓▒________________█▄▄▄▄▄▄╙══┐_ ▀▄_▀  ",
+    "            _/▀▀█\\/██ ▌ ▀▄█▀██     │       /└──┘\\▀█▀█•████┘          ^∞═      ",
+    "         __/         │    ▀▄▄▌     │       ▌█∙\"█▐ ▀████▀▀┘                    ",
+    "      __/                 ≤┘└≥              ╚╤▀    ▀▀┘                        ",
+    "   __/                                      ┌╟┐                               ",
+    " _/                                        «¶^₧»                              ",
+    "/                                                                             ",
+]
+NOSTROMO_FG = [
+    "                                      aaaaaaaaa       a                       ",
+    "                                  aaaeeeeeeeeeeeeeaaaa                        ",
+    "                           aaaaaagaacaaaaaaaaacaacagiiiie                     ",
+    "                         aagaaaaagaacacaaaaacaaaaaagiiiie                     ",
+    "                          giiiggeeggggggggggggggggggiiiie              e      ",
+    "                               aaaaaaaabbbbbbbbbbbbbbbbaaaaaaaj   aeeeee      ",
+    "                            aaaaaaaggggeeefeceaaaaaafaabbbeeeeeeceae  aaaaaaa ",
+    "                      aaaaaaaaaggggaeeeceeeeeaaaaaaafaaaaeeeeeeeeebaaaaaabcfaa",
+    "             aeedaaaaaaaaabggggaaaaacaaaaccaaaaaaaaaaaccaaaeeeceeebaacaaabecf ",
+    "       aaaaaaacedaaacfaaaddaaaaacacaaacaaaaaaaaceeeeeaaaaaaeeeeeeebeaaccabggeb",
+    "      aaaaacaaeedaaeefeedaadaaafaaaaaaaaaaaaafeeddddeeacaaaeeececebeeaaaabddge",
+    "   bbbbbbbbbbeeedeceeeegaaadaaaadddddddddddaaaeeeeaacaaaaaacecceeebeeceecbgg  ",
+    "  aaaaaaaaadddddcccceegaaaaadddddddddaaaaaaaddcaaaaaaaaaaaaeeeeeeebeeeeeebiig ",
+    "     a      aaaadeeaeeaahaaaddgggggggeeeeeeggggggggggggggggajjjjjjeeeaa jjjg  ",
+    "            aaaaadaee a cahcaa     j       aggggaaacacaaaaa          eej      ",
+    "         aaa         a    caaa     j       aaggaa aaaaacaa                    ",
+    "      aaa                 dddd              aaa    aca                        ",
+    "   aaa                                      daa                               ",
+    " aa                                        aaaaa                              ",
+    "a                                                                             ",
+]
+NOSTROMO_BG = [
+    "                                                                              ",
+    "                                    aaaaaaaaaaaaaa                            ",
+    "                              aaaaaaaaaaaaaaaaaaaaaadgee                      ",
+    "                          aaaaaaaaaaaaaaaaaaaaaaaaaadgge                      ",
+    "                          aaaaaaaaaaaaaaaaaaaaaaaaaaddgg                      ",
+    "                                       aaaaaaaaaaaaaaaa                       ",
+    "                              aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa            ",
+    "                           aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacfa ",
+    "              aaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaae   ",
+    "            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaggeb",
+    "       aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddge",
+    "       aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa    ",
+    "        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaadd  ",
+    "             aaaaaaeee hh aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa            ",
+    "                aaeee    hhhaa              aaaa  aaaaaaaa                    ",
+    "                           hh               aaaa   aaaa                       ",
+    "                                                                              ",
+    "                                                                              ",
+    "                                                                              ",
+    "                                                                              ",
+]
+NOSTROMO_PALETTE = {
+    "a": (204, 204, 204),
+    "b": (153, 153, 153),
+    "c": (170, 170, 170),
+    "d": (102, 102, 102),
+    "e": (136, 136, 136),
+    "f": (187, 187, 187),
+    "g": (119, 119, 119),
+    "h": (34, 34, 34),
+    "i": (68, 68, 68),
+    "j": (85, 85, 85),
+}
+
+def draw_nostromo(console, x, y):
+    """Draw NOSTROMO with its top-left corner at (x, y) on a tcod console."""
+    for row, line in enumerate(NOSTROMO_CHARS):
+        for col, ch in enumerate(line):
+            f, b = NOSTROMO_FG[row][col], NOSTROMO_BG[row][col]
+            if ch == " " and b == " ":
+                continue
+            console.print(x + col, y + row, ch, fg=NOSTROMO_PALETTE.get(f), bg=NOSTROMO_PALETTE.get(b))

@@ -1,0 +1,478 @@
+"""Title, new game, options and help.
+
+The backdrop (ui/backdrop.py) is a looming gas giant and the departing NOSTROMO, under a glitching
+block-letter logo.
+"""
+from __future__ import annotations
+
+import math
+import random
+
+import numpy as np
+import tcod
+import tcod.event
+import tcod.noise
+from tcod.event import KeySym
+
+from .. import NAME, __version__
+from .. import colors as C
+from .. import display, save
+from .. import tiles as T
+from .. import fonts as F
+from ..config import DIFFICULTIES
+from .backdrop import Backdrop
+from .base import (CANCEL_KEYS, CONFIRM_KEYS, DIGIT_KEYS, LEFT_KEYS, RIGHT_KEYS, MenuList, Row, State, TextView,
+                   box, centred, mouse_pos, shade)
+
+LOGO_FONT = {
+    "B": ["█████ ", "██  ██", "█████ ", "██  ██", "█████ "],
+    "I": ["██", "██", "██", "██", "██"],
+    "O": [" ████ ", "██  ██", "██  ██", "██  ██", " ████ "],
+    "-": ["     ", "     ", "████ ", "     ", "     "],
+    "R": ["█████ ", "██  ██", "█████ ", "██ ██ ", "██  ██"],
+    "E": ["██████", "██    ", "█████ ", "██    ", "██████"],
+    "M": ["██   ██", "███ ███", "██ █ ██", "██   ██", "██   ██"],
+    "N": ["██   ██", "███  ██", "██ █ ██", "██  ███", "██   ██"],
+    "A": [" ████ ", "██  ██", "██████", "██  ██", "██  ██"],
+    "T": ["██████", "  ██  ", "  ██  ", "  ██  ", "  ██  "],
+}
+
+DIFF_TEXT = {
+    "Survivor": "The Remnant is slower to notice you and slower to follow. Hacks are forgiving. "
+                "One custodian per deck. Recommended for a first run.",
+    "Hardened": "The intended experience. It hears well, it hunts fast, it never stays away for long.",
+    "Nightmare": "It hears everything. Short hack windows, more custodians, a shorter fuse. "
+                 "You will die. A lot.",
+}
+
+HELP = """BIO-REMNANT — HOW TO SURVIVE
+
+You are the last living crew member aboard the DSV CALDERA VANE. Something the company pulled out of a ruin on Kessra IV is loose on the ship. You cannot kill it. You can hide from it, fool it, and - if you are very lucky - blow the ship up underneath it.
+
+GOAL
+  1. Get out of quarantine (Deck B). Find the splicer and the motion tracker.
+  2. Find keycards: amber, then red (command level).
+  3. Deck A: the captain's terminal holds the self-destruct override code.
+  4. Restore Deck B's breaker and power the cargo lift down to Engineering (Deck C).
+  5. Crank open the three coolant interlocks. Enter the override at reactor control.
+  6. Seat a launch fuse, power the clamps, and get to the shuttle before the reactor goes.
+  (You can prep the shuttle before arming the reactor - the clock is short.)
+
+MOVING
+  Arrows / WASD / numpad    move (numpad, Home/End/PgUp/PgDn for diagonals)
+  Shift + move              run: fast, LOUD, uses stamina
+  C                         crouch / stand. Crouched you're quieter and harder to see,
+                            and you can crawl under desks
+  Space . numpad-5          wait a second and listen
+  Mouse left-click          walk there (or use the thing if you're next to it)
+  Mouse right-click         context menu: sneak there, throw here, examine...
+
+DOING
+  E / Enter    interact: doors, terminals, lockers, vents, lifts, bodies, consoles
+  X            close an adjacent door (doors stop sight and muffle sound)
+  F            flashlight - you see more, and you are SEEN more
+  T            raise / lower the motion tracker
+  H            hold your breath while hiding in a locker
+  1-6          quick items: noisemaker, flare, EMP, trauma kit, flamethrower, stun baton
+  I L M O      inventory, datapad (logs + codes), deck map, objectives
+  Esc          pause menu       F11 / Alt+Enter   fullscreen
+
+STEALTH
+  NOISE: every action makes noise (see the NOISE meter, and the ripple on the map). Sound
+  travels along corridors and through open doors - closed doors and bulkheads muffle it. If
+  the Remnant hears you, it comes to look.
+  SIGHT: the SEEN meter is how visible you are - lamps, flares and your own flashlight light
+  you up; crouching, cover and darkness hide you. Cut a section's lights at a power junction
+  to make it darker (for both of you).
+  HIDING: lockers make you invisible - unless it watched you get in. If it sniffs at your
+  locker, HOLD YOUR BREATH (H) and don't let the meter run out.
+  VENTS: stand on a grate (≡) and press E to crawl in. The Remnant uses the ducts too.
+  TRACKER: shows movement within 18 m, through walls, including in the ducts (hollow rings).
+  It chirps when something is close - and the chirp can be heard.
+
+THE REMNANT
+  It roams. It investigates sounds. If it sees you, it hunts: break line of sight and hide.
+  If it's next to you while hunting, you're dead. Fire is the only thing that drives it off:
+  a flamethrower burst sends it fleeing into the ducts for a while.
+  After you take a lift, it will follow you - eventually.
+
+CUSTODIANS
+  Maintenance drones turned enforcers. They hit hard and they TALK - loudly - which brings
+  the Remnant. A stun baton or an EMP charge shuts them down for a while.
+
+HACKING & PUZZLES (ship time keeps running while you work!)
+  Lockdown doors: splicer SIGNAL LATTICE - pick the target glyphs in order before time runs out.
+  Locked terminals: splicer CIPHER - Mastermind: ● right digit right place, ○ right digit wrong place.
+  Keypads: codes are in logs; your datapad records any code you read.
+  Breaker conduit: rotate pipes so power flows from source to breaker.
+  Power junction (Φ): share a small power budget between lights, door locks, vents and lifts.
+  Unpowered Door Locks release every lockdown door on that deck.
+
+SAVING
+  Only at emergency comm stations (☼). Die, and you wake at the last one you used.
+"""
+
+
+def start_game(app, seed: int, difficulty: str, intro: bool = True) -> None:
+    from ..engine import Engine
+    from .game import GameScreen
+    from .menus import IntroScreen
+    app.engine = Engine(seed, difficulty)
+    app.reset(IntroScreen(app) if intro else GameScreen(app))
+
+
+def draw_logo(console, y: int, t: float) -> None:
+    text = "BIO-REMNANT"
+    widths = [len(LOGO_FONT[c][0]) + 1 for c in text]
+    total = sum(widths) - 1
+    x0 = (console.width - total) // 2
+    rng = random.Random(int(t * 10))
+    glitch = rng.random() < 0.08
+    for row in range(5):
+        dx = rng.randint(-2, 2) if glitch and rng.random() < 0.5 else 0
+        x = x0 + dx
+        for c, wdt in zip(text, widths):
+            line = LOGO_FONT[c][row]
+            for i, ch in enumerate(line):
+                if ch != " ":
+                    k = 0.75 + 0.25 * math.sin(t * 2 + (x + i) * 0.12 + row * 0.5)
+                    g = int(220 * k)
+                    console.print(x + i, y + row, "█", fg=(int(g * 0.55), g, int(g * 0.7)))
+                    if glitch and rng.random() < 0.05:
+                        console.print(x + i + 1, y + row, "▓", fg=(255, 60, 60))
+            x += wdt
+    sub = "a survival horror roguelike"
+    centred(console, y + 6, sub, fg=(90, 140, 120))
+
+
+class TitleScreen(State):
+    def __init__(self, app):
+        super().__init__(app)
+        self.backdrop = Backdrop()
+        self.build()
+
+    def build(self) -> None:
+        rows = []
+        if save.exists():
+            rows.append(Row("Continue (last comm station)", "continue"))
+        rows += [Row("New game", "new"), Row("Options", "options"), Row("How to play", "help"), Row("Quit", "quit")]
+        self.menu = MenuList(rows)
+
+    def on_event(self, event) -> None:
+        if isinstance(event, tcod.event.KeyDown) and event.sym in CANCEL_KEYS:
+            self.app.running = False
+            return
+        key = self.menu.handle(event)
+        if key == "continue":
+            eng = save.load()
+            if eng is None:
+                self.build()
+                return
+            from .game import GameScreen
+            self.app.engine = eng
+            self.app.reset(GameScreen(self.app))
+            eng.say("Comm station log restored.", C.MSG_SYSTEM)
+        elif key == "new":
+            self.app.push(NewGameScreen(self.app, self.backdrop))
+        elif key == "options":
+            self.app.push(OptionsScreen(self.app, backdrop=self.backdrop))
+        elif key == "help":
+            self.app.push(HelpScreen(self.app))
+        elif key == "quit":
+            self.app.running = False
+
+    def on_draw(self, console) -> None:
+        t = self.app.t
+        self.backdrop.draw(console, t, current_fonts(self.app).tileset, self.app.sprites)
+        draw_logo(console, 6, t)
+        w = 40
+        x = (console.width - w) // 2
+        box(console, x, 16, w, len(self.menu.rows) + 4, fg=C.UI_FRAME, bg=(4, 8, 10))
+        self.menu.draw(console, x + 4, 18, w - 8, len(self.menu.rows))
+        console.print(2, console.height - 2, f"{NAME} v{__version__}  ·  python-tcod {tcod.__version__}",
+                      fg=C.UI_DIM)
+        console.print(console.width - 44, console.height - 2, "mouse or arrows · Enter select · Esc quit",
+                      fg=C.UI_DIM)
+
+
+class NewGameScreen(State):
+    def __init__(self, app, backdrop):
+        super().__init__(app)
+        self.backdrop = backdrop
+        self.diff = DIFFICULTIES.index(app.settings.difficulty)
+        self.seed = str(random.randrange(10000, 99999))
+        self.build()
+
+    def build(self) -> None:
+        rows = [Row("Difficulty", "diff", right=f"◄ {DIFFICULTIES[self.diff]} ►"),
+                Row("Ship seed", "seed", right=self.seed + ("_" if int(self.app.t * 2) % 2 else " ")),
+                Row("Random seed", "random"),
+                Row("BEGIN", "begin", fg=C.GOOD),
+                Row("Back", "back")]
+        cur = getattr(self, "menu", None)
+        self.menu = MenuList(rows)
+        if cur:
+            self.menu.cursor = cur.cursor
+
+    def on_event(self, event) -> None:
+        if isinstance(event, tcod.event.KeyDown):
+            row = self.menu.current.key if self.menu.current else None
+            if event.sym in CANCEL_KEYS:
+                self.close()
+                return
+            if row == "diff" and event.sym in LEFT_KEYS | RIGHT_KEYS:
+                self.diff = (self.diff + (1 if event.sym in RIGHT_KEYS else -1)) % len(DIFFICULTIES)
+                self.build()
+                return
+            if row == "seed":
+                if event.sym in DIGIT_KEYS and len(self.seed) < 9:
+                    self.seed = (self.seed if self.seed != "0" else "") + DIGIT_KEYS[event.sym]
+                    return
+                if event.sym == KeySym.BACKSPACE:
+                    self.seed = self.seed[:-1]
+                    return
+        key = self.menu.handle(event)
+        if key == "diff":
+            self.diff = (self.diff + 1) % len(DIFFICULTIES)
+        elif key == "random":
+            self.seed = str(random.randrange(10000, 99999))
+        elif key == "begin":
+            self.app.settings.difficulty = DIFFICULTIES[self.diff]
+            self.app.settings.save()
+            start_game(self.app, int(self.seed or "0"), DIFFICULTIES[self.diff])
+            return
+        elif key == "back":
+            self.close()
+            return
+        self.build()
+
+    def update(self, dt: float) -> None:
+        self.build()
+
+    def on_draw(self, console) -> None:
+        t = self.app.t
+        self.backdrop.draw(console, t, current_fonts(self.app).tileset, self.app.sprites)
+        draw_logo(console, 6, t)
+        w = 64
+        x = (console.width - w) // 2
+        box(console, x, 15, w, 20, "NEW GAME", bg=(4, 8, 10))
+        self.menu.draw(console, x + 4, 17, w - 8, 5)
+        diff = DIFFICULTIES[self.diff]
+        from .base import wrap
+        for i, line in enumerate(wrap(DIFF_TEXT[diff], w - 8)):
+            console.print(x + 4, 24 + i, line, fg=C.UI_DIM)
+        console.print(x + 4, 31, "The seed decides the ship's layout, crew, and codes.", fg=C.UI_DIM)
+        console.print(x + 4, 32, "←→ change difficulty · type digits on the seed row", fg=C.UI_DIM)
+
+
+class OptionsScreen(State):
+    def __init__(self, app, overlay: bool = False, backdrop=None):
+        super().__init__(app)
+        self.overlay = overlay
+        self.opaque = not overlay
+        self.backdrop = backdrop
+        self.build()
+
+    def build(self) -> None:
+        s = self.app.settings
+        onoff = lambda v: "ON" if v else "off"
+        rows = [Row("Fullscreen  (F11)", "fullscreen", right=onoff(s.fullscreen)),
+                Row("Font  (Enter: list)", "font", right=f"◄ {s.font} ►"),
+                Row("Font size" if not self.fonts.info.bitmap else "Font zoom", "font_size",
+                    right=f"◄ {self.fonts.size_label()} ►"),
+                Row("Pixel-perfect scaling", "pixel_perfect", right=onoff(s.pixel_perfect)),
+                Row("Start maximised", "maximized", right=onoff(s.maximized)),
+                Row("Light flicker & CRT effects", "flicker", right=onoff(s.flicker)),
+                Row("Screen shake", "screen_shake", right=onoff(s.screen_shake)),
+                Row("Map tooltips", "tooltips", right=onoff(s.tooltips)),
+                Row("Auto-walk stops on danger", "autowalk_stop", right=onoff(s.autowalk_stop)),
+                Row("Back", "back")]
+        cur = getattr(self, "menu", None)
+        self.menu = MenuList(rows)
+        if cur:
+            self.menu.cursor = cur.cursor
+
+    @property
+    def fonts(self) -> F.FontManager:
+        return current_fonts(self.app)
+
+    def change(self, key: str, by: int = 1, enter: bool = False) -> None:
+        s = self.app.settings
+        if key == "font" and enter:
+            self.app.push(FontPickerScreen(self.app))
+            return
+        if key == "font":
+            names = list(F.faces())
+            i = names.index(s.font) if s.font in names else 0
+            apply_font(self.app, names[(i + by) % len(names)])
+        elif key == "font_size":
+            if self.fonts.info.bitmap:
+                steps, cur = F.SCALES, s.font_scale
+            else:
+                steps, cur = F.SIZES, s.font_size
+            i = steps.index(cur) if cur in steps else 0
+            nxt = steps[(i + by) % len(steps)]
+            if self.fonts.info.bitmap:
+                apply_font(self.app, s.font, scale=nxt)
+            else:
+                apply_font(self.app, s.font, size=nxt)
+        elif key == "fullscreen":
+            s.fullscreen = not s.fullscreen
+            display.set_fullscreen(self.app.context, s.fullscreen)
+        else:
+            setattr(s, key, not getattr(s, key))
+        s.save()
+        self.build()
+
+    def on_event(self, event) -> None:
+        if isinstance(event, tcod.event.KeyDown):
+            if event.sym in CANCEL_KEYS:
+                self.close()
+                return
+            cur = self.menu.current.key if self.menu.current else None
+            if cur and cur != "back" and event.sym in LEFT_KEYS | RIGHT_KEYS:
+                self.change(cur, 1 if event.sym in RIGHT_KEYS else -1)
+                return
+        key = self.menu.handle(event)
+        if key == "back":
+            self.close()
+        elif key:
+            self.change(key, enter=True)
+
+    def update(self, dt: float) -> None:
+        if getattr(self, "_font_seen", None) is not self.app.fonts:   # changed in the font list
+            self._font_seen = self.app.fonts
+            self.build()
+
+    def on_draw(self, console) -> None:
+        if self.overlay:
+            shade(console, 0.4)
+        elif self.backdrop:
+            self.backdrop.draw(console, self.app.t, current_fonts(self.app).tileset, self.app.sprites)
+        else:
+            console.clear()
+        w, h = 64, 18
+        x, y = (console.width - w) // 2, (console.height - h) // 2
+        box(console, x, y, w, h, "OPTIONS", bg=(4, 8, 10))
+        self.menu.draw(console, x + 3, y + 2, w - 6, len(self.menu.rows))
+        err = self.fonts.error
+        if err:
+            console.print(x + 3, y + h - 3, err[: w - 6], fg=C.WARN)
+        console.print(x + 3, y + h - 2, "Enter/click toggle · ←→ change · Esc back", fg=C.UI_DIM)
+
+
+def current_fonts(app) -> F.FontManager:
+    """The FontManager behind the window's tileset (built on demand, e.g. in tests)."""
+    if app.fonts is None:
+        app.fonts = display.load_fonts(app.settings)
+    return app.fonts
+
+
+def apply_font(app, face: str, size: int | None = None, scale: int | None = None) -> F.FontManager:
+    """Switch the whole window to another font, live, and remember it."""
+    s = app.settings
+    fm = F.FontManager(face, s.font_size if size is None else size, s.font_scale if scale is None else scale)
+    try:
+        app.context.change_tileset(fm.tileset)          # tcod: hot-swap the font
+    except Exception as e:
+        fm.error = f"Couldn't switch font: {e}"
+    app.fonts = fm
+    s.font, s.font_size, s.font_scale = fm.face, fm.size, fm.scale
+    s.save()
+    return fm
+
+
+FONT_SAMPLE = ("The Remnant is in the vents.  0123456789",
+               "░▒▓█ ▀▄▌▐ ╔═╦═╗ ┌─┬─┐ ≡ Φ ☼ ☢ ● ○ ◄ ► ♪")
+
+
+class FontPickerScreen(State):
+    """Every font, grouped. Moving the cursor previews it on the whole screen after a moment;
+    Enter keeps it, Esc puts the old one back."""
+    opaque = False
+    PREVIEW_DELAY = 0.3
+
+    def __init__(self, app):
+        super().__init__(app)
+        s = app.settings
+        self.original = (s.font, s.font_size, s.font_scale)
+        groups: dict[str, list[str]] = {}
+        for name, face in F.faces().items():
+            groups.setdefault(face.group, []).append(name)
+        rows = []
+        for group, names in groups.items():
+            if rows:
+                rows.append(Row("", None, enabled=False))
+            rows.append(Row(f"─ {group} ─", None, enabled=False))
+            rows += [Row(name, name) for name in names]
+        self.menu = MenuList(rows, wrap_around=False)
+        cur = next((i for i, r in enumerate(rows) if r.key == s.font), self.menu.cursor)
+        self.menu.cursor = cur
+        self.shown = s.font
+        self.wait = 0.0
+
+    def on_event(self, event) -> None:
+        if isinstance(event, tcod.event.KeyDown) and event.sym in CANCEL_KEYS:
+            face, size, scale = self.original
+            if self.app.settings.font != face:
+                apply_font(self.app, face, size, scale)
+            self.close()
+            return
+        key = self.menu.handle(event)
+        if key:
+            if key != self.app.settings.font:
+                apply_font(self.app, key)
+            self.close()
+            return
+        if self.menu.current and self.menu.current.key != self.shown:
+            self.wait = self.PREVIEW_DELAY              # preview once the cursor settles
+
+    def update(self, dt: float) -> None:
+        cur = self.menu.current.key if self.menu.current else None
+        if cur and cur != self.shown:
+            self.wait -= dt
+            if self.wait <= 0:
+                self.shown = cur
+                apply_font(self.app, cur)
+
+    def on_draw(self, console) -> None:
+        shade(console, 0.35)
+        w, h = 56, 44
+        x, y = (console.width - w) // 2, (console.height - h) // 2
+        box(console, x, y, w, h, "FONT", bg=(4, 8, 10))
+        self.menu.draw(console, x + 3, y + 2, w - 7, h - 10)
+        fm = current_fonts(self.app)
+        cw, ch = fm.cell
+        console.print(x + 3, y + h - 7, f"{fm.face}  ·  {cw}x{ch} cells"[: w - 6], fg=C.UI_TITLE)
+        for i, line in enumerate(FONT_SAMPLE):
+            console.print(x + 3, y + h - 6 + i, line[: w - 6], fg=C.UI_TEXT)
+        if fm.error:
+            console.print(x + 3, y + h - 4, fm.error[: w - 6], fg=C.WARN)
+        console.print(x + 3, y + h - 3, "Drop .ttf .fon .bdf .png fonts in the fonts folder"[: w - 6],
+                      fg=C.UI_DIM)
+        console.print(x + 3, y + h - 2, "↑↓ preview · Enter keep · Esc cancel", fg=C.UI_DIM)
+
+
+class HelpScreen(State):
+    def __init__(self, app, overlay: bool = False):
+        super().__init__(app)
+        self.view = TextView()
+        self.view.set(HELP, 100)
+        self.overlay = overlay
+
+    def on_event(self, event) -> None:
+        if isinstance(event, tcod.event.KeyDown) and event.sym in CANCEL_KEYS | {KeySym.F1, KeySym.RETURN}:
+            self.close()
+            return
+        if isinstance(event, tcod.event.MouseButtonDown) and event.button == tcod.event.MouseButton.RIGHT:
+            self.close()
+            return
+        self.view.handle(event)
+
+    def on_draw(self, console) -> None:
+        console.clear()
+        w, h = 108, 48
+        x, y = (console.width - w) // 2, 1
+        box(console, x, y, w, h, "HOW TO PLAY")
+        self.view.draw(console, x + 3, y + 2, w - 7, h - 5)
+        console.print(x + 3, y + h - 2, "wheel / ↑↓ / PgUp PgDn scroll · Esc close", fg=C.UI_DIM)

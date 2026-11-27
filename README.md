@@ -1,0 +1,81 @@
+# BIO-REMNANT
+
+A survival-horror stealth roguelike built with [python-tcod](https://github.com/libtcod/python-tcod).
+
+You're the last living crew member of the deep-salvage ship **DSV CALDERA VANE**. The thing they
+brought back from Kessra IV is loose in the ducts. You can't kill it. Hack your way through a
+locked-down ship, arm the reactor's self-destruct, and reach the shuttle before it goes up.
+
+## Run
+
+```
+pip install -r requirements.txt
+python main.py
+```
+
+Tests (headless, ~8 s): `python -m unittest discover -s tests`
+
+Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT`.
+
+## Features
+
+- **Procedural ship**: three decks (Command, Research, Engineering). Each is a tapered hull with a
+  corridor spine, BSP-cut rooms, vents and ducts, windows, lights, and furniture for each room
+  type. Keys are always placed where you can reach them without the lock they open.
+- **The Remnant**: roams, investigates sounds, hunts on sight, searches lockers, crawls through
+  the ducts (a two-layer pathfinding graph), flees from fire, and follows you between decks.
+  A "director" keeps it from ever staying away too long.
+- **Stealth**: light-based visibility (lamps, flares, your flashlight), stance, cover, desks to
+  crawl under, lockers with breath-holding, and noise that travels by path through the deck
+  (closed doors muffle it). There are HUD meters for noise and how visible you are, plus noise
+  ripples drawn on the map.
+- **Motion tracker**: a sweeping radar with pings, including hollow pings for things in the
+  vents. It chirps when something is close, and the Remnant can hear the chirp.
+- **Hacking & puzzles**: Signal Lattice door hacks, Mastermind terminal ciphers, keypads, a
+  pipe-rotation breaker conduit, and power-junction rewiring (lights vs. door locks vs. vent
+  seals vs. lifts). Ship time keeps running while you work.
+- **Terminals** with crew logs and commands. A datapad keeps every log you read and notes any
+  codes in them.
+- **Custodian drones** that patrol, attack, and announce you loudly.
+- **Save stations only** (☼). A self-destruct countdown with klaxon lighting, and two endings.
+- **Full mouse support**: click to walk (with path preview), click to interact, a right-click
+  context menu, hover tooltips, clickable HUD slots, menus that follow hover, and wheel
+  scrolling in the log and every list.
+
+## Where tcod is used (grep for `tcod:`)
+
+| Feature | Where |
+|---|---|
+| `tcod.context.new`, `present(keep_aspect, integer_scaling)`, `convert_event` | `main.py`, `game/display.py` |
+| `tcod.tileset.load_truetype_font` / `load_bdf` / `load_tilesheet`, per-glyph `get_tile`/`set_tile`, `procedural_block_elements`, `Context.change_tileset` (live font switching) | `game/fonts.py`, `game/ui/title.py` |
+| `Console(order="F")`, `console.rgb` numpy drawing, `draw_frame(decoration=)`, `blit` (screen shake) | `game/render.py`, `game/ui/base.py`, `main.py` |
+| `tcod.bsp.BSP.split_recursive` + `tcod.random.Random` | `game/shipgen.py` |
+| `tcod.map.compute_fov` (symmetric shadowcast): player sight, lamp light, flares, flamer cone | `game/engine.py`, `game/world.py` |
+| `tcod.path.CustomGraph` 3D (deck + ducts) + `Pathfinder` | `game/world.py` (`alien_graph`) |
+| `tcod.path.path2d`: auto-walk, drones | `game/world.py`, `game/ui/game.py` |
+| `tcod.path.dijkstra2d` + `maxarray`: sound propagation, generator checks | `game/world.py`, `game/shipgen.py` |
+| `tcod.los.bresenham`: line of sight, throwing | `game/ai.py`, `game/engine.py` |
+| `tcod.noise.Noise`: light flicker, title windows, explosion | `game/world.py`, `game/ui/*.py` |
+| `tcod.event`: keys, mouse motion/buttons/wheel, `event.wait(timeout)` real-time loop | `main.py`, `game/ui/*.py` |
+
+## Fonts
+
+Options > Font (Enter opens the list; moving the cursor previews each font on the whole screen):
+
+- **Classic Console** (bundled TrueType) at cell heights 12-40.
+- **BIOS / ROM fonts**, pixel-exact: IBM VGA 8x16 / 9x16 / 8x14 / 9x14 / 9x8, EGA, MDA, CGA,
+  BIOS, ATI, Amstrad, Epson MGA, Tandy, Toshiba. Zoom 1x-4x. 8x8 fonts are line-doubled.
+- **Dot matrix printer** faces (FX-80 draft, NLQ).
+- **Windows**: Fixedsys, Terminal, and monospace TrueType fonts like Consolas and Lucida Console.
+- **Your own**: drop `.ttf` / `.otf` / `.fon` / `.fnt` / `.bdf` / 16x16 CP437 `.png` tile sheets into
+  `fonts/` next to the game or `%APPDATA%\BIO-REMNANT\fonts`.
+
+Glyphs a font lacks are borrowed from Classic Console, and block elements are always drawn
+procedurally so bars and the title planet stay seamless.
+
+## Credits
+
+Font: Classic Console Neue (`fonts/clacon2.ttf`) © DeeJayy, MIT license. See
+`fonts/LICENSE-clacon2.txt`.
+BIOS / ROM fonts (`fonts/oldschool`): The Ultimate Oldschool PC Font Pack by VileR,
+https://int10h.org/oldschool-pc-fonts/, CC BY-SA 4.0. See `fonts/oldschool/LICENSE.TXT`.
