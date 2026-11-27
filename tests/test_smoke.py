@@ -411,6 +411,27 @@ class UITests(unittest.TestCase):
         self.send(ev_key(K.RIGHT))
         self.assertEqual(s.font_scale, 2)
 
+    def test_crt_geometry(self):
+        """The CRT curve maps the screen centre 1:1, round-trips, and its textures are sane."""
+        from game import present as P
+        pts = np.random.default_rng(1).uniform(-1, 1, (200, 2)).astype(np.float32)
+        self.assertTrue(np.allclose(P.unwarp(P.warp(pts)), pts, atol=1e-4))
+        self.assertTrue(np.allclose(P.warp(np.zeros((1, 2), np.float32)), 0))
+        self.assertLess(abs(P.warp(np.array([[1.0, 1.0]], np.float32))[0, 0]), 1.0)   # corners pulled in
+        m = P.mask_pixels(10, 6)
+        self.assertEqual(m.shape, (6, 10, 4))
+        self.assertTrue((m[0::2, :, :3].astype(int).mean() > m[1::2, :, :3].astype(int).mean()))  # scanlines
+        b = P.bezel_pixels(120, 80)
+        self.assertEqual(b[40, 60, 3], 0)            # centre of the glass: clear
+        self.assertEqual(b[0, 0, 3], 255)            # corner: bezel
+        # the option exists and toggles
+        from game.ui.title import OptionsScreen
+        self.app.push(OptionsScreen(self.app))
+        opts = self.app.top
+        opts.menu.cursor = next(i for i, r in enumerate(opts.menu.rows) if r.key == "crt")
+        self.send(ev_key(tcod.event.KeySym.RETURN))
+        self.assertTrue(self.app.settings.crt)
+
     def test_value_arrows_follow_direction(self):
         """Every option shows ◄ value ►; clicking ◄ steps back and ► steps forward."""
         from game.ui.title import NewGameScreen, OptionsScreen, TitleScreen

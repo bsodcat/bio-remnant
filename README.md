@@ -56,12 +56,20 @@ Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT`.
 - **Full mouse support**: click to walk (with path preview), click to interact, a right-click
   context menu, hover tooltips, clickable HUD slots, menus that follow hover, and wheel
   scrolling in the log and every list.
+- **CRT shader** (Options, modelled on CRT-Royale):
+  - 2 px scanlines and a 2 px aperture-grille phosphor mask
+  - bloom and halation
+  - barrel curvature, with the centre at 100% scale
+  - a screen bezel and vignette
+
+  It's built from SDL render passes and a curved mesh, and mouse clicks are mapped back through the curve.
 
 ## Where tcod is used (grep for `tcod:`)
 
 | Feature | Where |
 |---|---|
 | `tcod.context.new`, `present(keep_aspect, integer_scaling)`, `convert_event` | `main.py`, `game/display.py` |
+| `tcod.render.SDLConsoleRender` / `SDLTilesetAtlas`, `Context.sdl_renderer`: render targets, `Renderer.geometry` meshes, blend modes (CRT shader, title-ship sprite) | `game/present.py` |
 | `tcod.tileset.load_truetype_font` / `load_bdf` / `load_tilesheet`, per-glyph `get_tile`/`set_tile`, `procedural_block_elements`, `Context.change_tileset` (live font switching) | `game/fonts.py`, `game/ui/title.py` |
 | `Console(order="F")`, `console.rgb` numpy drawing, `draw_frame(decoration=)`, `blit` (screen shake) | `game/render.py`, `game/ui/base.py`, `main.py` |
 | `tcod.bsp.BSP.split_recursive` + `tcod.random.Random` | `game/shipgen.py` |

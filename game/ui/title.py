@@ -286,6 +286,7 @@ class OptionsScreen(State):
                 Row("Font size" if not self.fonts.info.bitmap else "Font zoom", "font_size",
                     right=f"◄ {self.fonts.size_label()} ►"),
                 Row("Pixel-perfect scaling", "pixel_perfect", right=onoff(s.pixel_perfect)),
+                Row("CRT shader (Royale-style)", "crt", right=onoff(s.crt)),
                 Row("Start maximised", "maximized", right=onoff(s.maximized)),
                 Row("Light flicker & CRT effects", "flicker", right=onoff(s.flicker)),
                 Row("Screen shake", "screen_shake", right=onoff(s.screen_shake)),
@@ -360,7 +361,7 @@ class OptionsScreen(State):
             self.backdrop.draw(console, self.app.t, current_fonts(self.app).tileset, self.app.sprites)
         else:
             console.clear()
-        w, h = 64, 18
+        w, h = 64, 19
         x, y = (console.width - w) // 2, (console.height - h) // 2
         box(console, x, y, w, h, "OPTIONS", bg=(4, 8, 10))
         self.menu.draw(console, x + 3, y + 2, w - 6, len(self.menu.rows))

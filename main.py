@@ -8,14 +8,13 @@ tcod features used here:
     tcod.context.new / Context.present   - window + scaling (keep_aspect, integer_scaling)
     Context.convert_event                 - mouse pixels -> console tiles
     tcod.event.wait(timeout)              - event pump that still lets us animate
-    tcod.render.SDLConsoleRender + Context.sdl_renderer - manual rendering on frames that draw
-                                            sprites over the console (the title ship flying off)
+    tcod.render.SDLConsoleRender + Context.sdl_renderer - hand-built frames (game/present.py):
+                                            sprites over the console, and the CRT shader
     tcod.console.Console(order="F")       - [x, y] indexed console, matching our numpy maps
     Console.blit                          - screen shake
 """
 from __future__ import annotations
 
-import copy
 import sys
 import time
 import traceback
@@ -25,66 +24,12 @@ import tcod.event
 
 from game import config, display
 from game.display import SCREEN_H, SCREEN_W
+from game.present import Presenter
 from game.ui.base import App
 from game.ui.title import TitleScreen
 
 FRAME = 1 / 60
-
-
-class SpritePresenter:
-    """Presents a frame by hand when something must be drawn over the console between rendering
-    and flipping: console -> texture (tcod.render), letterboxed with SDL logical presentation,
-    sprites on top (console pixel coordinates), then present. Ordinary frames use
-    context.present; mouse events are converted with whichever was used last."""
-
-    def __init__(self, context):
-        self.context = context
-        self.renderer = context.sdl_renderer      # None if the context isn't SDL-rendered
-        self.tileset = None
-        self.console_render = None
-        self.active = False                       # was the last frame drawn by hand?
-
-    def present(self, console, tileset, sprites, integer_scaling: bool) -> bool:
-        import tcod.render
-        import tcod.sdl.render as R
-        r = self.renderer
-        if r is None:
-            return False
-        if self.tileset is not tileset:
-            atlas = tcod.render.SDLTilesetAtlas(r, tileset)          # tcod: glyph atlas texture
-            self.console_render = tcod.render.SDLConsoleRender(atlas)
-            self.tileset = tileset
-        tex = self.console_render.render(console)                    # tcod: console -> texture
-        size = (console.width * tileset.tile_width, console.height * tileset.tile_height)
-        mode = R.LogicalPresentation.INTEGER_SCALE if integer_scaling else R.LogicalPresentation.LETTERBOX
-        r.set_logical_presentation(size, mode)
-        r.draw_color = (0, 0, 0, 255)
-        r.clear()
-        r.copy(tex)
-        r.draw_blend_mode = R.BlendMode.BLEND
-        for sprite in sprites:
-            sprite.draw(r, tex, console)
-        r.present()
-        self.active = True
-        return True
-
-    def finish(self) -> None:
-        """Hand the renderer back to context.present."""
-        if self.active and self.renderer is not None:
-            import tcod.sdl.render as R
-            self.renderer.set_logical_presentation((0, 0), R.LogicalPresentation.DISABLED)
-            self.active = False
-
-    def convert_event(self, event):
-        if not self.active:
-            return self.context.convert_event(event)              # tcod: pixel -> tile coordinates
-        pos = getattr(event, "position", None)
-        if pos is None:                       # motion, button down/up and wheel all carry one
-            return event
-        lx, ly = self.renderer.coordinates_from_window((pos[0], pos[1]))   # window -> console pixels
-        out = copy.copy(event)
-        out.position = tcod.event.Point(lx / self.tileset.tile_width, ly / self.tileset.tile_height)
-        return out
+SpritePresenter = Presenter          # old name
 
 
 def main() -> None:
@@ -97,7 +42,7 @@ def main() -> None:
         app = App(context, settings, console)
         app.fonts = fonts
         app.push(TitleScreen(app))
-        presenter = SpritePresenter(context)
+        presenter = Presenter(context)
         last = time.perf_counter()
         while app.running and app.stack:
             now = time.perf_counter()
@@ -119,8 +64,7 @@ def main() -> None:
                 shaken.clear()
                 console.blit(shaken, dest_x=random.randint(-k, k), dest_y=random.randint(-1, 1))
                 out = shaken
-            if not (app.sprites and out is console and
-                    presenter.present(console, app.fonts.tileset, app.sprites, settings.pixel_perfect)):
+            if not presenter.present(out, app.fonts.tileset, app.sprites, settings.pixel_perfect, settings.crt):
                 presenter.finish()
                 context.present(out, keep_aspect=True, integer_scaling=settings.pixel_perfect)
 
