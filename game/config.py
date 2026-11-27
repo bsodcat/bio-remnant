@@ -36,7 +36,7 @@ class Settings:
     font_scale: int = 1             # whole-number zoom for bitmap faces
     pixel_perfect: bool = False     # integer scaling only (sharper, with black borders)
     flicker: bool = True            # damaged lights flicker, the CRT shimmers
-    crt: bool = False               # CRT-Royale-style shader (scanlines, mask, bloom, curve, bezel)
+    crt: bool = False               # CRT-Royale-style shader (scanlines, mask, bloom, curve)
     screen_shake: bool = True
     tooltips: bool = True           # describe what's under the mouse
     autowalk_stop: bool = True      # stop auto-walking when something is seen or heard

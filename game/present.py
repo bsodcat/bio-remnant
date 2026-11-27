@@ -6,9 +6,9 @@ Most frames go through tcod's Context.present. A frame is built by hand here whe
     - the CRT shader is on (Options > CRT shader).
 
 The CRT look is modelled on CRT-Royale (libretro): scanlines, an aperture-grille phosphor mask,
-bloom / halation, barrel curvature and a screen bezel. The game draws with SDL's 2D renderer
-(Direct3D / Metal / OpenGL, whichever SDL picks), which can't run custom shader code, so the
-effect is built from GPU render passes instead:
+bloom / halation and barrel curvature - no bezel, so nothing covers the text. The game draws
+with SDL's 2D renderer (Direct3D / Metal / OpenGL, whichever SDL picks), which can't run custom
+shader code, so the effect is built from GPU render passes instead:
 
     1. console -> texture (tcod.render.SDLConsoleRender); sprites drawn on top in a render target
     2. that picture is drawn onto a curved triangle mesh (Renderer.geometry) - barrel distortion
@@ -18,8 +18,6 @@ effect is built from GPU render passes instead:
        fine pattern never gets resampled into moire)
     4. bloom: the picture shrunk to 1/4 and 1/8 size and stretched back additively through the
        same mesh - the soft glow and halation of a bright CRT
-    5. the bezel: dark plastic with a lit inner lip over the rounded, curved screen edge, and
-       a vignette inside it
 
 Mouse positions are mapped back through the curve, so clicks land on the cell under the pointer.
 """
@@ -34,7 +32,6 @@ import tcod.event
 CURVE = 0.02           # barrel distortion: corners pulled in ~4% (0 = flat)
 SCANLINE_DARK = 0.6    # brightness of the dark row of each 2 px scanline pair
 MASK_DIM = 0.72        # aperture grille: the colours a stripe lets through less of
-CORNER = 24.0          # superellipse power of the screen corners (higher = squarer)
 MESH = (48, 32)        # curvature mesh resolution (quads across, down)
 
 
@@ -51,11 +48,6 @@ def unwarp(s: np.ndarray, k: float = CURVE) -> np.ndarray:
     return p
 
 
-def superellipse(p: np.ndarray) -> np.ndarray:
-    """< 1 inside the rounded screen, 1 on its edge."""
-    return (np.abs(p[..., 0]) ** CORNER + np.abs(p[..., 1]) ** CORNER) ** (1 / CORNER)
-
-
 def mask_pixels(w: int, h: int) -> np.ndarray:
     """Scanlines x aperture grille, RGBA [y, x], multiplied over the picture."""
     scan = np.where(np.arange(h) % 2 == 0, 1.0, SCANLINE_DARK)[:, None, None]
@@ -63,31 +55,6 @@ def mask_pixels(w: int, h: int) -> np.ndarray:
                       np.array([1.0, MASK_DIM, 1.0]), np.array([MASK_DIM, 1.0, MASK_DIM]))[None]
     rgb = np.clip(scan * grille * 255, 0, 255).astype(np.uint8)
     return np.ascontiguousarray(np.dstack([rgb, np.full((h, w), 255, np.uint8)]))
-
-
-def bezel_pixels(w: int, h: int) -> np.ndarray:
-    """The plastic bezel over the screen's edge, plus a vignette inside, RGBA [y, x]."""
-    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
-    s = np.dstack([(xs + 0.5) / w * 2 - 1, (ys + 0.5) / h * 2 - 1])
-    p = unwarp(s)
-    e = superellipse(p)                                 # 1 = the picture's own (curved) edge
-    out = np.zeros((h, w, 4), np.float32)
-    outside = e >= 1.0
-    # plastic: dark, a little lighter towards the bottom, with a lit lip right at the glass
-    d = np.clip(e - 1.0, 0, None)
-    lip = np.exp(-d * 60.0) * (0.55 + 0.45 * np.clip(p[..., 1], 0, 1))
-    base = 20 + 10 * np.clip(s[..., 1] * 0.5 + 0.5, 0, 1)
-    shade = base + 55 * lip
-    out[..., 0], out[..., 1], out[..., 2] = shade, shade * 1.02, shade * 1.08
-    out[..., 3] = np.where(outside, 255, 0)
-    # inside: a soft shadow just under the bezel and a gentle vignette
-    inner = ~outside
-    edge = np.clip(1 - (1.0 - e) / 0.03, 0, 1) ** 2
-    r2 = (p[..., 0] ** 2 + p[..., 1] ** 2) / 2
-    vignette = np.clip(r2 - 0.35, 0, 1) * 0.55
-    out[..., 3][inner] = (np.clip(edge + vignette, 0, 0.9) * 255)[inner]
-    out[..., :3][inner] = 0
-    return np.ascontiguousarray(out.astype(np.uint8))
 
 
 class Presenter:
@@ -223,9 +190,6 @@ class Presenter:
             tex.blend_mode = R.BlendMode.ADD
             self.draw_mesh(tex, amount)
         picture.blend_mode = R.BlendMode.BLEND
-        # the bezel and vignette
-        bezel = self.static("bezel", dw, dh, bezel_pixels, R.BlendMode.BLEND)
-        r.copy(bezel, dest=(dx, dy, dw, dh))
 
     def finish(self) -> None:
         """This frame went through Context.present."""

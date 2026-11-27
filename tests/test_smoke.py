@@ -421,9 +421,6 @@ class UITests(unittest.TestCase):
         m = P.mask_pixels(10, 6)
         self.assertEqual(m.shape, (6, 10, 4))
         self.assertTrue((m[0::2, :, :3].astype(int).mean() > m[1::2, :, :3].astype(int).mean()))  # scanlines
-        b = P.bezel_pixels(120, 80)
-        self.assertEqual(b[40, 60, 3], 0)            # centre of the glass: clear
-        self.assertEqual(b[0, 0, 3], 255)            # corner: bezel
         # the option exists and toggles
         from game.ui.title import OptionsScreen
         self.app.push(OptionsScreen(self.app))

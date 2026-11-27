@@ -60,7 +60,6 @@ Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT`.
   - 2 px scanlines and a 2 px aperture-grille phosphor mask
   - bloom and halation
   - barrel curvature, with the centre at 100% scale
-  - a screen bezel and vignette
 
   It's built from SDL render passes and a curved mesh, and mouse clicks are mapped back through the curve.
 
