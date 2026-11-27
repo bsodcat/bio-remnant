@@ -411,6 +411,30 @@ class UITests(unittest.TestCase):
         self.send(ev_key(K.RIGHT))
         self.assertEqual(s.font_scale, 2)
 
+    def test_live_banner_while_hacking(self):
+        """Live screens (hacks, terminals, puzzles) say the game isn't paused; others don't."""
+        from game.ui import game as G, hacking, puzzles
+        self.app.engine = e = Engine(4242, "Hardened")
+        self.app.reset(G.GameScreen(self.app))
+        self.frame(2)
+
+        def top_row():
+            return "".join(chr(c) for c in self.console.rgb["ch"][:, 0])
+
+        self.assertNotIn("LIVE", top_row())
+        door = next(d for d in e.deck.doors.values() if d.room == e.start_room)
+        self.app.push(hacking.LatticeHack(self.app, door))
+        self.frame(2)
+        self.assertIn("LIVE", top_row())
+        self.assertIn(e.clock(), top_row())
+        self.app.reset(G.GameScreen(self.app))
+        self.app.push(puzzles.ConduitPuzzle(self.app))
+        self.frame(2)
+        self.assertIn("THE SHIP DOESN'T WAIT", top_row())
+        self.app.reset(G.GameScreen(self.app))
+        self.frame(2)
+        self.assertNotIn("LIVE", top_row())
+
     def test_crt_geometry(self):
         """The CRT curve maps the screen centre 1:1, round-trips, and its textures are sane."""
         from game import present as P

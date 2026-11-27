@@ -86,6 +86,19 @@ def shade(console: tcod.console.Console, k: float = 0.45) -> None:
     rgb["bg"] = (rgb["bg"] * k).astype("u1")
 
 
+def live_banner(console, t: float, clock: str) -> None:
+    """Across the top of the screen while a live screen (hacking, terminals, puzzles) is open:
+    the game is NOT paused. A pulsing red bar, a blinking dot and the ship clock ticking."""
+    import math
+    text = f"  ●  LIVE  ·  SHIP TIME {clock}  ·  THE SHIP DOESN'T WAIT  "
+    pulse = 0.5 + 0.5 * math.sin(t * 4.0)
+    bg = (int(80 + 80 * pulse), 8, 12)
+    x = (console.width - len(text)) // 2
+    console.print(x, 0, text, fg=(255, 232, 232), bg=bg)
+    on = int(t * 2) % 2 == 0
+    console.print(x + 2, 0, "●", fg=(255, 70, 70) if on else (120, 30, 30), bg=bg)
+
+
 def wrap(text: str, width: int) -> list[str]:
     out: list[str] = []
     for para in text.split("\n"):
@@ -412,6 +425,9 @@ class App:
                 start = i
         for s in self.stack[start:]:
             s.on_draw(console)
+        top, eng = self.top, self.engine
+        if top is not None and top.live and eng is not None and not eng.dead and not eng.ending:
+            live_banner(console, self.t, eng.clock())
 
     def update(self, dt: float) -> None:
         self.t += dt

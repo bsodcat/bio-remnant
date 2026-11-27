@@ -286,7 +286,7 @@ class Backdrop:
         console.clear()
         w, h = console.width, console.height
         for x, y, speed in self.stars:
-            sx = int((x + t * speed * 0.6) % w)           # the ship flies left, so stars stream right
+            sx = int((x + t * speed * 0.12) % w)          # the ship flies left, so stars drift right (slowly)
             b = 60 + speed * 40
             console.print(sx, y, "·" if speed < 4 else "•", fg=(b, b, b + 30))
 
