@@ -12,6 +12,7 @@ Widgets:
 """
 from __future__ import annotations
 
+import re
 import textwrap
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -97,6 +98,69 @@ def live_banner(console, t: float, clock: str) -> None:
     console.print(x, 0, text, fg=(255, 232, 232), bg=bg)
     on = int(t * 2) % 2 == 0
     console.print(x + 2, 0, "●", fg=(255, 70, 70) if on else (120, 30, 30), bg=bg)
+
+
+# colour tags for skim-reading text: "{k|E / Enter}" etc. (TextView(rich=True))
+TAG_COLOURS = {
+    "h": (235, 255, 245),     # headings
+    "k": (255, 214, 120),     # keys and controls
+    "d": (255, 100, 85),      # danger
+    "g": (110, 230, 140),     # good: goals, what helps
+    "i": (120, 200, 255),     # items, tools, devices
+    "s": (200, 160, 255),     # meters and senses: NOISE, SEEN...
+    "p": (90, 215, 215),      # places and things in the world
+}
+_TAG = re.compile(r"\{([a-z])\|([^{}]*)\}")
+
+
+def parse_markup(text: str) -> tuple[str, list]:
+    """'{k|E} opens' -> ('E opens', [colour per character, None = the default])."""
+    plain, colours, pos = [], [], 0
+    for m in _TAG.finditer(text):
+        plain.append(text[pos:m.start()])
+        colours += [None] * (m.start() - pos)
+        plain.append(m.group(2))
+        colours += [TAG_COLOURS.get(m.group(1))] * len(m.group(2))
+        pos = m.end()
+    plain.append(text[pos:])
+    colours += [None] * (len(text) - pos)
+    return "".join(plain), colours
+
+
+def wrap_rich(text: str, width: int) -> list[list[tuple[str, tuple | None]]]:
+    """Word-wrap marked-up text (continuation lines keep the paragraph's indent). Each line is
+    a list of (text, colour) runs."""
+    out = []
+    for para in text.split("\n"):
+        plain, colours = parse_markup(para)
+        if not plain.strip():
+            out.append([])
+            continue
+        indent = len(plain) - len(plain.lstrip(" "))
+        words = [m.span() for m in re.finditer(r"\S+", plain)]
+        lines, start, end = [], 0, 0               # char spans of `plain` per output line
+        for ws, we in words:
+            first = not lines and start == 0
+            room = width - (0 if first else indent)
+            if end and (we - start) > room and end > start:
+                lines.append((start, end))
+                start = ws
+            elif not end:
+                start = 0 if first else ws
+            end = we
+        lines.append((start, end))
+        for n, (a, b) in enumerate(lines):
+            chars = [(c, colours[i]) for i, c in zip(range(a, b), plain[a:b])]
+            if n:
+                chars = [(" ", None)] * indent + chars
+            runs: list = []
+            for c, col in chars:
+                if runs and runs[-1][1] == col:
+                    runs[-1] = (runs[-1][0] + c, col)
+                else:
+                    runs.append((c, col))
+            out.append(runs)
+    return out
 
 
 def wrap(text: str, width: int) -> list[str]:
@@ -283,10 +347,11 @@ class TextView:
     scroll: int = 0
     lines: list = field(default_factory=list)
     rect: tuple = (0, 0, 0, 0)
+    rich: bool = False                  # text has {tag|colour} markup (see TAG_COLOURS)
 
     def set(self, text: str, width: int) -> None:
         self.text, self.width = text, width
-        self.lines = wrap(text, width)
+        self.lines = wrap_rich(text, width) if self.rich else wrap(text, width)
         self.scroll = 0
 
     def handle(self, event) -> bool:
@@ -323,6 +388,12 @@ class TextView:
             if j >= len(self.lines):
                 break
             line = self.lines[j]
+            if self.rich:
+                cx = x
+                for run, colour in line:
+                    console.print(cx, y + i, run, fg=colour or fg)
+                    cx += len(run)
+                continue
             if chars is not None:
                 if shown >= chars:
                     break

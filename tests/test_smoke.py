@@ -411,6 +411,28 @@ class UITests(unittest.TestCase):
         self.send(ev_key(K.RIGHT))
         self.assertEqual(s.font_scale, 2)
 
+    def test_help_colour_markup(self):
+        """How to play: {tag|text} colours survive wrapping and never show as braces."""
+        import re
+        from game.ui.base import TAG_COLOURS, wrap, wrap_rich
+        from game.ui.title import HELP, HelpScreen
+        lines = wrap_rich("  {k|E / Enter}  open the {d|door} now", 12)
+        self.assertEqual([[t for t, _ in ln] for ln in lines][0][0], "  ")
+        runs = [r for ln in lines for r in ln]
+        self.assertIn(("E / Enter", TAG_COLOURS["k"]), runs)
+        self.assertIn(("door", TAG_COLOURS["d"]), runs)
+        plain = re.sub(r"\{[a-z]\|([^{}]*)\}", r"\1", HELP)
+        self.assertEqual(["".join(t for t, _ in ln) for ln in wrap_rich(HELP, 100)], wrap(plain, 100))
+        for w in (101, 57, 40):                  # fits, and loses no words
+            got = ["".join(t for t, _ in ln) for ln in wrap_rich(HELP, w)]
+            self.assertLessEqual(max(map(len, got)), w)
+            self.assertEqual(" ".join(got).split(), plain.split())
+        self.app.push(HelpScreen(self.app))
+        self.frame()
+        screen = "".join(chr(c) for c in self.console.rgb["ch"].T.flatten())
+        self.assertNotIn("{", screen)
+        self.assertIn("HOW TO SURVIVE", screen)
+
     def test_live_banner_while_hacking(self):
         """Live screens (hacks, terminals, puzzles) say the game isn't paused; others don't."""
         from game.ui import game as G, hacking, puzzles

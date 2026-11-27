@@ -45,71 +45,71 @@ DIFF_TEXT = {
                  "You will die. A lot.",
 }
 
-HELP = """BIO-REMNANT — HOW TO SURVIVE
+HELP = """{h|BIO-REMNANT — HOW TO SURVIVE}
 
-You are the last living crew member aboard the DSV CALDERA VANE. Something the company pulled out of a ruin on Kessra IV is loose on the ship. You cannot kill it. You can hide from it, fool it, and - if you are very lucky - blow the ship up underneath it.
+You are the last living crew member aboard the {p|DSV CALDERA VANE}. Something the company pulled out of a ruin on Kessra IV is loose on the ship. {d|You cannot kill it.} You can {g|hide} from it, {g|fool} it, and - if you are very lucky - {g|blow the ship up underneath it}.
 
-GOAL
-  1. Get out of quarantine (Deck B). Find the splicer and the motion tracker.
-  2. Find keycards: amber, then red (command level).
-  3. Deck A: the captain's terminal holds the self-destruct override code.
-  4. Restore Deck B's breaker and power the cargo lift down to Engineering (Deck C).
-  5. Crank open the three coolant interlocks. Enter the override at reactor control.
-  6. Seat a launch fuse, power the clamps, and get to the shuttle before the reactor goes.
-  (You can prep the shuttle before arming the reactor - the clock is short.)
+{h|GOAL}
+  1. Get out of {p|quarantine (Deck B)}. Find the {i|splicer} and the {i|motion tracker}.
+  2. Find keycards: {i|amber}, then {i|red} (command level).
+  3. {p|Deck A}: the {i|captain's terminal} holds the {g|self-destruct override code}.
+  4. Restore {p|Deck B}'s {i|breaker} and power the {i|cargo lift} down to {p|Engineering (Deck C)}.
+  5. Crank open the {g|three coolant interlocks}. Enter the override at {i|reactor control}.
+  6. Seat a {i|launch fuse}, power the clamps, and {g|get to the shuttle} {d|before the reactor goes}.
+  (You can prep the shuttle before arming the reactor - {d|the clock is short}.)
 
-MOVING
-  Arrows / WASD / numpad    move (numpad, Home/End/PgUp/PgDn for diagonals)
-  Shift + move              run: fast, LOUD, uses stamina
-  C                         crouch / stand. Crouched you're quieter and harder to see,
+{h|MOVING}
+  {k|Arrows / WASD / numpad}    move (numpad, {k|Home/End/PgUp/PgDn} for diagonals)
+  {k|Shift} + move              run: fast, {d|LOUD}, uses {s|stamina}
+  {k|C}                         crouch / stand. Crouched you're {g|quieter} and {g|harder to see},
                             and you can crawl under desks
-  Space . numpad-5          wait a second and listen
-  Mouse left-click          walk there (or use the thing if you're next to it)
-  Mouse right-click         context menu: sneak there, throw here, examine...
+  {k|Space . numpad-5}          wait a second and {g|listen}
+  {k|Mouse left-click}          walk there (or use the thing if you're next to it)
+  {k|Mouse right-click}         context menu: sneak there, throw here, examine...
 
-DOING
-  E / Enter    interact: doors, terminals, lockers, vents, lifts, bodies, consoles
-  X            close an adjacent door (doors stop sight and muffle sound)
-  F            flashlight - you see more, and you are SEEN more
-  T            raise / lower the motion tracker
-  H            hold your breath while hiding in a locker
-  1-6          quick items: noisemaker, flare, EMP, trauma kit, flamethrower, stun baton
-  I L M O      inventory, datapad (logs + codes), deck map, objectives
-  Esc          pause menu       F11 / Alt+Enter   fullscreen
+{h|DOING}
+  {k|E / Enter}    interact: doors, terminals, lockers, vents, lifts, bodies, consoles
+  {k|X}            close an adjacent door (doors {g|stop sight} and {g|muffle sound})
+  {k|F}            {i|flashlight} - you see more, and {d|you are SEEN more}
+  {k|T}            raise / lower the {i|motion tracker}
+  {k|H}            {g|hold your breath} while hiding in a locker
+  {k|1-6}          quick items: {i|noisemaker}, {i|flare}, {i|EMP}, {i|trauma kit}, {i|flamethrower}, {i|stun baton}
+  {k|I L M O}      inventory, datapad (logs + codes), deck map, objectives
+  {k|Esc}          pause menu       {k|F11 / Alt+Enter}   fullscreen
 
-STEALTH
-  NOISE: every action makes noise (see the NOISE meter, and the ripple on the map). Sound
-  travels along corridors and through open doors - closed doors and bulkheads muffle it. If
-  the Remnant hears you, it comes to look.
-  SIGHT: the SEEN meter is how visible you are - lamps, flares and your own flashlight light
-  you up; crouching, cover and darkness hide you. Cut a section's lights at a power junction
+{h|STEALTH}
+  {s|NOISE}: every action makes noise (see the {s|NOISE} meter, and the ripple on the map). Sound
+  travels along corridors and through open doors - {g|closed doors and bulkheads muffle it}. If
+  {d|the Remnant hears you, it comes to look}.
+  {s|SIGHT}: the {s|SEEN} meter is how visible you are - {d|lamps, flares and your own flashlight} light
+  you up; {g|crouching, cover and darkness hide you}. Cut a section's lights at a {i|power junction}
   to make it darker (for both of you).
-  HIDING: lockers make you invisible - unless it watched you get in. If it sniffs at your
-  locker, HOLD YOUR BREATH (H) and don't let the meter run out.
-  VENTS: stand on a grate (≡) and press E to crawl in. The Remnant uses the ducts too.
-  TRACKER: shows movement within 18 m, through walls, including in the ducts (hollow rings).
-  It chirps when something is close - and the chirp can be heard.
+  {s|HIDING}: {g|lockers make you invisible} - {d|unless it watched you get in}. If it sniffs at your
+  locker, {k|HOLD YOUR BREATH (H)} and {d|don't let the meter run out}.
+  {s|VENTS}: stand on a grate ({i|≡}) and press {k|E} to crawl in. {d|The Remnant uses the ducts too.}
+  {s|TRACKER}: shows movement within {g|18 m}, {g|through walls}, including in the ducts (hollow rings).
+  It chirps when something is close - {d|and the chirp can be heard}.
 
-THE REMNANT
-  It roams. It investigates sounds. If it sees you, it hunts: break line of sight and hide.
-  If it's next to you while hunting, you're dead. Fire is the only thing that drives it off:
-  a flamethrower burst sends it fleeing into the ducts for a while.
-  After you take a lift, it will follow you - eventually.
+{h|THE REMNANT}
+  It roams. It investigates sounds. {d|If it sees you, it hunts}: {g|break line of sight and hide}.
+  {d|If it's next to you while hunting, you're dead.} {g|Fire} is the only thing that drives it off:
+  a {i|flamethrower} burst sends it fleeing into the ducts for a while.
+  After you take a lift, {d|it will follow you} - eventually.
 
-CUSTODIANS
-  Maintenance drones turned enforcers. They hit hard and they TALK - loudly - which brings
-  the Remnant. A stun baton or an EMP charge shuts them down for a while.
+{h|CUSTODIANS}
+  Maintenance drones turned enforcers. They {d|hit hard} and they {d|TALK} - loudly - which {d|brings}
+  {d|the Remnant}. A {i|stun baton} or an {i|EMP charge} shuts them down for a while.
 
-HACKING & PUZZLES (ship time keeps running while you work!)
-  Lockdown doors: splicer SIGNAL LATTICE - pick the target glyphs in order before time runs out.
-  Locked terminals: splicer CIPHER - Mastermind: ● right digit right place, ○ right digit wrong place.
-  Keypads: codes are in logs; your datapad records any code you read.
-  Breaker conduit: rotate pipes so power flows from source to breaker.
-  Power junction (Φ): share a small power budget between lights, door locks, vents and lifts.
-  Unpowered Door Locks release every lockdown door on that deck.
+{h|HACKING & PUZZLES} ({d|ship time keeps running while you work!})
+  {p|Lockdown doors}: splicer {i|SIGNAL LATTICE} - pick the target glyphs in order {d|before time runs out}.
+  {p|Locked terminals}: splicer {i|CIPHER} - Mastermind: {g|●} right digit right place, {s|○} right digit wrong place.
+  {p|Keypads}: codes are in logs; your {i|datapad} records any code you read.
+  {p|Breaker conduit}: rotate pipes so power flows from source to breaker.
+  {p|Power junction} ({i|Φ}): share a small power budget between lights, door locks, vents and lifts.
+  {g|Unpowered Door Locks release every lockdown door on that deck.}
 
-SAVING
-  Only at emergency comm stations (☼). Die, and you wake at the last one you used.
+{h|SAVING}
+  {d|Only} at {i|emergency comm stations} ({i|☼}). Die, and you wake at the last one you used.
 """
 
 
@@ -466,7 +466,7 @@ class FontPickerScreen(State):
 class HelpScreen(State):
     def __init__(self, app, overlay: bool = False):
         super().__init__(app)
-        self.view = TextView()
+        self.view = TextView(rich=True)
         self.view.set(HELP, 100)
         self.overlay = overlay
 
@@ -486,3 +486,12 @@ class HelpScreen(State):
         box(console, x, y, w, h, "HOW TO PLAY")
         self.view.draw(console, x + 3, y + 2, w - 7, h - 5)
         console.print(x + 3, y + h - 2, "wheel / ↑↓ / PgUp PgDn scroll · Esc close", fg=C.UI_DIM)
+        # colour key for the highlights
+        from .base import TAG_COLOURS
+        legend = [("keys", "k"), ("danger", "d"), ("helps you", "g"), ("items", "i"), ("meters", "s"),
+                  ("places", "p")]
+        lx = x + w - 4 - sum(len(word) + 3 for word, _ in legend)
+        for word, tag in legend:
+            console.print(lx, y + h - 2, "■", fg=TAG_COLOURS[tag])
+            console.print(lx + 2, y + h - 2, word, fg=TAG_COLOURS[tag])
+            lx += len(word) + 3
