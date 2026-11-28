@@ -20,6 +20,7 @@ from .. import display, save
 from .. import tiles as T
 from .. import fonts as F
 from ..config import DIFFICULTIES
+from ..crash import ISSUES_URL, ITCH_URL
 from .backdrop import Backdrop
 from .base import (CANCEL_KEYS, CONFIRM_KEYS, DIGIT_KEYS, LEFT_KEYS, RIGHT_KEYS, MenuList, Row, State, TextView,
                    box, centred, mouse_pos, shade)
@@ -113,6 +114,36 @@ You are the last living crew member aboard the {p|DSV CALDERA VANE}. Something t
 """
 
 
+GITHUB_URL = "https://github.com/bsodcat/bio-remnant"
+
+ABOUT = f"""{{h|BIO-REMNANT}}  v{__version__}
+
+A survival-horror stealth roguelike. You are the last living crew member of the deep-salvage ship {{p|DSV CALDERA VANE}}, and the thing they brought back from Kessra IV is loose in the ducts. {{d|You can't kill it.}} Hack your way through a locked-down ship, {{g|arm the reactor's self-destruct}}, and reach the shuttle before it goes up. Every run builds a new ship around the same three decks.
+
+{{h|FROM THE DEV}}
+Made by {{k|bsodcat}} with {{i|python-tcod}}. Every piece of music and every sound effect is synthesised from scratch - no samples. The game is still growing: new lore, rooms and systems arrive with each release.
+
+{{h|QUESTIONS, COMMENTS, BUG REPORTS}}
+I'd love to hear from you about anything in the game: what scared you, what broke, what you wish it did. Leave a comment on the {{p|itch.io page}}, or open an issue on {{p|GitHub}}. For a bug, please say what you were doing and attach {{i|crash.log}} if there is one (it's in {{i|%APPDATA%\\BIO-REMNANT}}).
+
+  {{k|itch.io}}   {ITCH_URL}
+  {{k|GitHub}}    {GITHUB_URL}
+  {{k|Bugs}}      {ISSUES_URL}
+
+{{h|CREDITS}}
+  Font: Classic Console Neue (c) DeeJayy, MIT license.
+  BIOS / ROM fonts: The Ultimate Oldschool PC Font Pack by VileR (int10h.org), CC BY-SA 4.0.
+"""
+
+
+def open_link(url: str) -> bool:
+    import webbrowser
+    try:
+        return webbrowser.open(url)
+    except Exception:                                  # no browser: the URL is printed on screen
+        return False
+
+
 def start_game(app, seed: int, difficulty: str, intro: bool = True) -> None:
     from ..engine import Engine
     from .game import GameScreen
@@ -155,7 +186,8 @@ class TitleScreen(State):
         rows = []
         if save.exists():
             rows.append(Row("Continue (last comm station)", "continue"))
-        rows += [Row("New game", "new"), Row("Options", "options"), Row("How to play", "help"), Row("Quit", "quit")]
+        rows += [Row("New game", "new"), Row("Options", "options"), Row("How to play", "help"),
+                 Row("About", "about"), Row("Quit", "quit")]
         self.menu = MenuList(rows)
 
     def on_event(self, event) -> None:
@@ -178,6 +210,8 @@ class TitleScreen(State):
             self.app.push(OptionsScreen(self.app, backdrop=self.backdrop))
         elif key == "help":
             self.app.push(HelpScreen(self.app))
+        elif key == "about":
+            self.app.push(AboutScreen(self.app, self.backdrop))
         elif key == "quit":
             self.app.running = False
 
@@ -471,6 +505,51 @@ class FontPickerScreen(State):
         console.print(x + 3, y + h - 3, "Drop .ttf .fon .bdf .png fonts in the fonts folder"[: w - 6],
                       fg=C.UI_DIM)
         console.print(x + 3, y + h - 2, "↑↓ preview · Enter keep · Esc cancel", fg=C.UI_DIM)
+
+
+class AboutScreen(State):
+    """A short description, notes from the dev, and links (opened in the browser)."""
+    W, H = 100, 38
+
+    def __init__(self, app, backdrop=None):
+        super().__init__(app)
+        self.backdrop = backdrop
+        self.view = TextView(rich=True)
+        self.view.set(ABOUT, self.W - 7)
+        self.menu = MenuList([Row("Open the itch.io page", ITCH_URL), Row("Open the GitHub page", GITHUB_URL),
+                              Row("Report a bug (GitHub Issues)", ISSUES_URL), Row("Back", "back")])
+        self.status = ""
+
+    def on_event(self, event) -> None:
+        if isinstance(event, tcod.event.KeyDown) and event.sym in CANCEL_KEYS:
+            self.close()
+            return
+        if isinstance(event, tcod.event.MouseButtonDown) and event.button == tcod.event.MouseButton.RIGHT:
+            self.close()
+            return
+        if isinstance(event, tcod.event.MouseWheel):
+            self.view.handle(event)
+            return
+        key = self.menu.handle(event)
+        if key == "back":
+            self.close()
+        elif key:
+            self.status = "Opened in your browser." if open_link(key) else f"Couldn't open a browser - visit {key}"
+
+    def on_draw(self, console) -> None:
+        if self.backdrop:
+            self.backdrop.draw(console, self.app.t, current_fonts(self.app).tileset, self.app.sprites)
+        else:
+            console.clear()
+        w, h = self.W, self.H
+        x, y = (console.width - w) // 2, (console.height - h) // 2
+        box(console, x, y, w, h, "ABOUT", bg=(4, 8, 10))
+        rows = len(self.menu.rows)
+        self.view.draw(console, x + 3, y + 2, w - 7, h - rows - 6)
+        self.menu.draw(console, x + 3, y + h - rows - 3, 40, rows)
+        if self.status:
+            console.print(x + 46, y + h - rows - 3, self.status[: w - 49], fg=C.UI_DIM)
+        console.print(x + 3, y + h - 2, "Enter/click open link · Esc back", fg=C.UI_DIM)
 
 
 class HelpScreen(State):

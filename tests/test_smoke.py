@@ -312,9 +312,33 @@ class UITests(unittest.TestCase):
                 self.app.top.on_event(ev)
             self.frame()
 
+    def test_crash_report(self):
+        from game import __version__, crash
+        from game.engine import Engine
+        from game.ui.game import GameScreen
+        self.app.engine = Engine(4242, "Hardened")
+        self.app.push(GameScreen(self.app))
+        crash.app = self.app
+        shown = []
+        real_dialog = crash.show_dialog
+        crash.show_dialog = shown.append                  # no message box in tests
+        try:
+            try:
+                raise RuntimeError("simulated crash")
+            except RuntimeError:
+                log = crash.handle()
+        finally:
+            crash.show_dialog, crash.app = real_dialog, None
+        self.assertEqual(shown, [log])
+        self.assertEqual(log, config.data_dir() / "crash.log")
+        text = log.read_text(encoding="utf-8")
+        for want in (f"v{__version__}", "Time:", "OS:", "python-tcod", "GameScreen", "seed=4242",
+                     "Traceback", "RuntimeError: simulated crash"):
+            self.assertIn(want, text)
+
     def test_title_to_game_and_every_screen(self):
         from game.ui import game as G, hacking, menus, puzzles, terminal
-        from game.ui.title import HelpScreen, NewGameScreen, OptionsScreen, TitleScreen
+        from game.ui.title import AboutScreen, HelpScreen, NewGameScreen, OptionsScreen, TitleScreen
         K = tcod.event.KeySym
         self.app.push(TitleScreen(self.app))
         self.frame(3)
@@ -326,6 +350,10 @@ class UITests(unittest.TestCase):
         self.send(ev_key(K.ESCAPE))
         self.app.push(HelpScreen(self.app))
         self.send(ev_key(K.PAGEDOWN), ev_key(K.ESCAPE))
+        self.app.push(AboutScreen(self.app, self.app.top.backdrop))
+        self.send(ev_key(K.DOWN), ev_key(K.DOWN), ev_key(K.DOWN))      # cursor to Back (no browser)
+        self.send(ev_key(K.RETURN))
+        self.assertIsInstance(self.app.top, TitleScreen)
         self.app.push(NewGameScreen(self.app, self.app.top.backdrop))
         self.app.top.seed = "1234"            # fixed ship (typing 4 below makes it 12344), so the
         #                                       clicks further down always land on the same tiles

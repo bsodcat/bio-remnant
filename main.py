@@ -17,12 +17,11 @@ from __future__ import annotations
 
 import sys
 import time
-import traceback
 
 import tcod
 import tcod.event
 
-from game import config, display
+from game import config, crash, display
 from game.display import SCREEN_H, SCREEN_W
 from game.present import Presenter
 from game.ui.base import App
@@ -40,6 +39,7 @@ def main() -> None:
     shaken = tcod.console.Console(SCREEN_W, SCREEN_H, order="F")
     with display.new_context(settings, tileset) as context:
         app = App(context, settings, console)
+        crash.app = app                     # so a crash report can say where you were
         app.fonts = fonts
         from game.audio import Audio
         app.audio = Audio(settings)
@@ -98,7 +98,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception:
-        log = config.data_dir() / "crash.log"
-        log.write_text(traceback.format_exc(), encoding="utf-8")
-        traceback.print_exc()
+        crash.handle()          # crash.log (with version, time, OS, where you were) + a message box
         sys.exit(1)
