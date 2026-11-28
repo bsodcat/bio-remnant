@@ -5,6 +5,7 @@ block-letter logo.
 """
 from __future__ import annotations
 
+import functools
 import math
 import random
 
@@ -21,6 +22,7 @@ from .. import tiles as T
 from .. import fonts as F
 from ..config import DIFFICULTIES
 from ..crash import ISSUES_URL, ITCH_URL
+from . import drift
 from .backdrop import Backdrop
 from .base import (CANCEL_KEYS, CONFIRM_KEYS, DIGIT_KEYS, LEFT_KEYS, RIGHT_KEYS, MenuList, Row, State, TextView,
                    box, centred, mouse_pos, shade)
@@ -152,11 +154,27 @@ def start_game(app, seed: int, difficulty: str, intro: bool = True) -> None:
     app.reset(IntroScreen(app) if intro else GameScreen(app))
 
 
+LOGO_TEXT = "BIO-REMNANT"
+SUBTITLE = "a survival horror roguelike"
+SUBTITLE_FG = (90, 140, 120)
+
+
+def logo_width() -> int:
+    return sum(len(LOGO_FONT[c][0]) + 1 for c in LOGO_TEXT) - 1
+
+
 def draw_logo(console, y: int, t: float) -> None:
-    text = "BIO-REMNANT"
+    """The block-letter logo, centred, with the subtitle under it."""
+    draw_logo_letters(console, (console.width - logo_width()) // 2, y, t)
+    centred(console, y + 6, SUBTITLE, fg=SUBTITLE_FG)
+
+
+def draw_logo_letters(console, x0: int, y: int, t: float, wave_x0: int | None = None) -> None:
+    """The whole block-letter logo with its top-left at (x0, y). `wave_x0` = the screen column the
+    shimmer is phased from (its home), so it looks the same wherever it's drawn."""
+    text = LOGO_TEXT
     widths = [len(LOGO_FONT[c][0]) + 1 for c in text]
-    total = sum(widths) - 1
-    x0 = (console.width - total) // 2
+    shift = 0 if wave_x0 is None else wave_x0 - x0
     rng = random.Random(int(t * 10))
     glitch = rng.random() < 0.08
     for row in range(5):
@@ -166,14 +184,46 @@ def draw_logo(console, y: int, t: float) -> None:
             line = LOGO_FONT[c][row]
             for i, ch in enumerate(line):
                 if ch != " ":
-                    k = 0.75 + 0.25 * math.sin(t * 2 + (x + i) * 0.12 + row * 0.5)
+                    k = 0.75 + 0.25 * math.sin(t * 2 + (x + i + shift) * 0.12 + row * 0.5)
                     g = int(220 * k)
                     console.print(x + i, y + row, "█", fg=(int(g * 0.55), g, int(g * 0.7)))
                     if glitch and rng.random() < 0.05:
                         console.print(x + i + 1, y + row, "▓", fg=(255, 60, 60))
             x += wdt
-    sub = "a survival horror roguelike"
-    centred(console, y + 6, sub, fg=(90, 140, 120))
+
+
+def draw_logo_glyph(console, x: int, y: int, t: float, *, ch: str, wave_x: int, seed: int) -> None:
+    """One block letter of the logo, broken off: same shimmer (phased from its home column
+    `wave_x`) and its own occasional glitch."""
+    rng = random.Random(int(t * 10) * 97 + seed)
+    glitch = rng.random() < 0.08
+    for row in range(5):
+        dx = rng.randint(-1, 1) if glitch and rng.random() < 0.5 else 0
+        for i, c in enumerate(LOGO_FONT[ch][row]):
+            if c != " ":
+                k = 0.75 + 0.25 * math.sin(t * 2 + (wave_x + i) * 0.12 + row * 0.5)
+                g = int(220 * k)
+                console.print(x + dx + i, y + row, "█", fg=(int(g * 0.55), g, int(g * 0.7)))
+                if glitch and rng.random() < 0.05:
+                    console.print(x + dx + i + 1, y + row, "▓", fg=(255, 60, 60))
+
+
+def logo_parts(x0: int) -> tuple:
+    """The logo breaks into its block letters (drift.Part tuples, relative to the logo)."""
+    parts, x = [], 0
+    for i, c in enumerate(LOGO_TEXT):
+        w = len(LOGO_FONT[c][0])
+        parts.append((f"logo:{i}{c}", x, 0, w, 5,
+                      functools.partial(draw_logo_glyph, ch=c, wave_x=x0 + x, seed=i), ()))
+        x += w + 1
+    return tuple(parts)
+
+
+FOOTER_LEFT = f"{NAME} v{__version__}  ·  python-tcod {tcod.__version__}"
+FOOTER_RIGHT = "mouse or arrows · Enter select · Esc quit"
+MENU_W, MENU_Y = 40, 16
+RESET_AFTER = 300.0     # seconds with no clicks before a knocked-about title tidies itself up
+RESET_FADE = 1.5        # seconds to fade out, and again to fade back in
 
 
 class TitleScreen(State):
@@ -181,6 +231,23 @@ class TitleScreen(State):
         super().__init__(app)
         self.backdrop = Backdrop()
         self.build()
+        self.field = self.make_field()
+        self.idle = 0.0                 # seconds since the last push, while anything is out of place
+        self.fading: float | None = None   # seconds into the fade-out / reset / fade-in
+
+    @property
+    def brightness(self) -> float:
+        if self.fading is None:
+            return 1.0
+        if self.fading < RESET_FADE:
+            return 1.0 - self.fading / RESET_FADE
+        return min(1.0, (self.fading - RESET_FADE) / RESET_FADE)
+
+    def reset_title(self) -> None:
+        """Everything back where it started: logo, subtitle, footer - and the ship parked again."""
+        self.backdrop = Backdrop()
+        self.field = self.make_field()
+        self.idle = 0.0
 
     def build(self) -> None:
         rows = []
@@ -190,10 +257,50 @@ class TitleScreen(State):
                  Row("About", "about"), Row("Quit", "quit")]
         self.menu = MenuList(rows)
 
+    def menu_box(self) -> tuple[int, int, int, int]:
+        return (display.SCREEN_W - MENU_W) // 2, MENU_Y, MENU_W, len(self.menu.rows) + 4
+
+    def make_field(self) -> drift.Field:
+        """The logo, subtitle and footer lines, as things you can shove into space."""
+        W, H = display.SCREEN_W, display.SCREEN_H
+        lw = logo_width()
+        lx = (W - lw) // 2
+        bodies = [
+            drift.Body("logo", lx, 6, lw, 5,
+                       lambda con, x, y, t: draw_logo_letters(con, x, y, t, wave_x0=lx), logo_parts(lx)),
+            drift.text_body("subtitle", (W - len(SUBTITLE)) // 2, 12, SUBTITLE, SUBTITLE_FG),
+            drift.text_body("footer-left", 2, H - 2, FOOTER_LEFT, C.UI_DIM),
+            drift.text_body("footer-right", W - 44, H - 2, FOOTER_RIGHT, C.UI_DIM),
+        ]
+        return drift.Field(bodies, W, H, avoid=self.menu_box(),
+                           sound=lambda *a, **k: self.app.audio.play(*a, **k))
+
+    def update(self, dt: float) -> None:
+        self.field.avoid = self.menu_box()            # a Continue row can come and go
+        self.field.step(dt)
+        # left knocked about for ~5 minutes: fade out, put it all back, fade in
+        if self.fading is None:
+            self.idle = self.idle + dt if self.field.touched else 0.0
+            if self.idle >= RESET_AFTER:
+                self.fading = 0.0
+        else:
+            before = self.fading
+            self.fading += dt
+            if before < RESET_FADE <= self.fading:
+                self.reset_title()
+            if self.fading >= 2 * RESET_FADE:
+                self.fading = None
+        self.field.fade = self.brightness
+
     def on_event(self, event) -> None:
         if isinstance(event, tcod.event.KeyDown) and event.sym in CANCEL_KEYS:
             self.app.running = False
             return
+        if isinstance(event, tcod.event.MouseButtonDown) and event.button == tcod.event.MouseButton.LEFT:
+            pos = getattr(event, "position", None)
+            if self.fading is None and pos is not None and self.field.push(float(pos[0]), float(pos[1])):
+                self.idle = 0.0
+                return                                 # shoved something into space
         key = self.menu.handle(event)
         if key == "continue":
             eng = save.load()
@@ -217,16 +324,18 @@ class TitleScreen(State):
 
     def on_draw(self, console) -> None:
         t = self.app.t
-        self.backdrop.draw(console, t, current_fonts(self.app).tileset, self.app.sprites)
-        draw_logo(console, 6, t)
-        w = 40
-        x = (console.width - w) // 2
-        box(console, x, 16, w, len(self.menu.rows) + 4, fg=C.UI_FRAME, bg=(4, 8, 10))
-        self.menu.draw(console, x + 4, 18, w - 8, len(self.menu.rows))
-        console.print(2, console.height - 2, f"{NAME} v{__version__}  ·  python-tcod {tcod.__version__}",
-                      fg=C.UI_DIM)
-        console.print(console.width - 44, console.height - 2, "mouse or arrows · Enter select · Esc quit",
-                      fg=C.UI_DIM)
+        tileset = current_fonts(self.app).tileset
+        self.backdrop.draw(console, t, tileset, self.app.sprites)
+        # logo, subtitle, footer: in place until pushed, then sprites flying off (GPU only)
+        gpu = getattr(self.app.context, "sdl_renderer", None) is not None
+        self.field.draw(console, t, self.app.sprites, tileset if gpu else None)
+        x, y, w, h = self.menu_box()
+        box(console, x, y, w, h, fg=C.UI_FRAME, bg=(4, 8, 10))
+        self.menu.draw(console, x + 4, y + 2, w - 8, len(self.menu.rows))
+        k = self.brightness
+        if k < 1.0:                                    # the tidy-up fade (sprites dim via field.fade)
+            for ch in ("fg", "bg"):
+                console.rgb[ch] = (console.rgb[ch] * k).astype(np.uint8)
 
 
 class NewGameScreen(State):

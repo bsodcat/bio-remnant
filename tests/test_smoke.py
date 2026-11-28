@@ -312,6 +312,122 @@ class UITests(unittest.TestCase):
                 self.app.top.on_event(ev)
             self.frame()
 
+    def test_title_pieces_fly_off(self):
+        import time
+        from game.ui import drift
+        from game.ui.title import TitleScreen
+        self.app.push(TitleScreen(self.app))
+        self.frame(2)
+        title = self.app.top
+        f = title.field
+        f.rng.seed(5)                                    # the pushes have a random lift and spin
+        names = lambda prefix: sorted(b.name for b in f.bodies if b.name.startswith(prefix + ":"))
+        logo = f.find("logo")
+        # a click inside the options box goes to the menu, never to a body
+        mx, my, mw, mh = title.menu_box()
+        self.assertIsNone(f.push(mx + mw / 2, my + 1))
+        # 1st click on the logo's left end: it heads right and back into the dark, still whole
+        lx, ly, lw, lh = f.screen_box(logo)
+        self.send(ev_click(lx - lw / 2 + 2, ly))
+        self.assertTrue(logo.awake)
+        self.frame(3)
+        self.assertGreater(logo.pos[0], lx)
+        self.assertGreater(logo.z, 0)
+        self.assertIs(f.find("logo"), logo)
+        # 2nd click: it breaks into its 11 block letters, each where it was drawn
+        x, y, w, h = f.screen_box(logo)
+        hit = f.push(x, y)
+        self.assertTrue(logo.gone)
+        self.assertEqual(len(names("logo")), 11)
+        self.assertTrue(hit.name.startswith("logo:"))
+        for b in f.bodies:
+            if b.name.startswith("logo:"):
+                self.assertLess(abs(b.pos[0] - x), w / 2 + 3)
+                self.assertLess(abs(b.pos[1] - y), w / 2 + 3)       # turned, so up to half its length
+        # the subtitle: two clicks -> its four words; two clicks on a word -> its letters
+        sx, sy, sw, _ = f.screen_box(f.find("subtitle"))
+        f.push(sx, sy)
+        self.frame()
+        sx, sy, _, _ = f.screen_box(f.find("subtitle"))
+        f.push(sx, sy)
+        words = names("subtitle")
+        self.assertEqual(len(words), 4, words)
+        word = next(b for b in f.bodies if b.name.startswith("subtitle:survival"))
+        for _ in range(2):
+            x, y, _, _ = f.screen_box(word)
+            f.push(x, y)
+        self.assertTrue(word.gone)
+        self.assertEqual(sum(b.name.startswith(word.name + ":") for b in f.bodies), 8)
+        # a hard knock breaks things too: the left footer slams into the resting right one
+        left, right = f.find("footer-left"), f.find("footer-right")
+        left.pos[:] = right.pos - [left.w / 2 + right.w / 2 + 0.5, 0]
+        left.pos[1] = right.pos[1]
+        left.awake, left.vel[:] = True, [60.0, 0.0]
+        for _ in range(10):
+            self.frame()
+        self.assertTrue(right.gone and left.gone)
+        self.assertTrue(names("footer-right") and names("footer-left"))
+        # deep enough, a piece fades out and is gone
+        piece = f.bodies[0]
+        piece.z = 1 / drift.GONE
+        self.frame()
+        self.assertTrue(piece.gone)
+        self.assertNotIn(piece, f.bodies)
+        # everything smashed down to letters still runs fast enough
+        for _ in range(6):
+            for b in list(f.bodies):
+                if b.parts:
+                    b.damage = drift.BREAK
+                    f.split(b)
+        self.assertGreater(len(f.bodies), 100)
+        start = time.perf_counter()
+        for _ in range(60):
+            f.step(1 / 60)
+        self.assertLess((time.perf_counter() - start) / 60, 0.03)
+        # the menu still works afterwards
+        self.assertIsInstance(self.app.top, TitleScreen)
+
+    def test_title_tidies_itself_up(self):
+        from game.ui import title as TS
+        self.app.push(TS.TitleScreen(self.app))
+        self.frame(2)
+        title = self.app.top
+        home = self.console.rgb.copy()
+        # untouched, nothing ever resets
+        for _ in range(int(TS.RESET_AFTER) + 5):
+            title.update(1.0)
+        self.assertIsNone(title.fading)
+        # knock the logo apart, then leave it for ~5 minutes
+        logo = title.field.find("logo")
+        for _ in range(2):
+            x, y, _, _ = title.field.screen_box(title.field.find("logo") or title.field.bodies[0])
+            title.field.push(x, y)
+        self.assertIsNone(title.field.find("logo"))
+        for _ in range(int(TS.RESET_AFTER) - 5):
+            title.update(1.0)
+        self.assertIsNone(title.fading)                 # not yet
+        for _ in range(10):
+            title.update(1.0)
+            if title.fading is not None:
+                break
+        self.assertIsNotNone(title.fading)
+        title.fading = TS.RESET_FADE * 0.5              # halfway out: the screen is dimmed
+        self.frame()
+        self.assertLess(int(self.console.rgb["fg"].max()), 200)
+        for _ in range(int(4 * TS.RESET_FADE / 0.05)):  # through the reset and back in
+            self.frame()
+        self.assertIsNone(title.fading)
+        self.assertEqual(title.brightness, 1.0)
+        logo = title.field.find("logo")
+        self.assertIsNotNone(logo)
+        self.assertFalse(logo.awake or title.field.touched)
+        self.assertEqual([b.name for b in title.field.bodies], ["logo", "subtitle", "footer-left", "footer-right"])
+        # back in its cells exactly where it was (the subtitle row; the logo glitches at random)
+        sub = title.field.find("subtitle")
+        cols = slice(int(sub.home[0]), int(sub.home[0]) + sub.w)
+        self.assertEqual("".join(map(chr, self.console.rgb["ch"][cols, 12])), TS.SUBTITLE)
+        self.assertTrue(np.array_equal(self.console.rgb["ch"][cols, 12], home["ch"][cols, 12]))
+
     def test_crash_report(self):
         from game import __version__, crash
         from game.engine import Engine
