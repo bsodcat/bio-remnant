@@ -14,7 +14,7 @@ locked-down ship, arm the reactor's self-destruct, and reach the shuttle before 
 
 | | |
 |---|---|
-| ![Title screen: A derlict ship, about to pull away from the gas giant](docs/screenshots/title.png) | ![Deck map](docs/screenshots/map.png) |
+| ![Title screen: A derelict ship, about to pull away from the gas giant](docs/screenshots/title.png) | ![Deck map](docs/screenshots/map.png) |
 | Title: A derlict ship pulls away and shrinks into the dark | Deck map: explored rooms, locks, lifts and terminals |
 | ![Signal Lattice door hack](docs/screenshots/hack-lattice.png) | ![Observation terminal](docs/screenshots/terminal.png) |
 | Splicer **Signal Lattice**: pick the glyphs in order before the window closes | Crew terminals: logs, codes and systems (ship time keeps running) |
