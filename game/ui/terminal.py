@@ -34,6 +34,7 @@ class TerminalScreen(State):
         self.t_shown = app.t
         self.output = ""
         self.build()
+        self.engine.sfx("terminal_on")
 
     def build(self) -> None:
         term, e = self.term, self.engine
@@ -87,11 +88,18 @@ class TerminalScreen(State):
             self.app.push(CipherHack(self.app, self))
         elif key[0] == "cmd":
             label, action, arg = self.term.commands[key[1]]
+            e.sfx("terminal_beep")
+            e.sfx("terminal_type")
             self.output = f"> {label}\n\n" + e.apply_terminal(action, arg)
             self.shown = None
             e.pass_time(20)
         elif key[0] == "entry":
             self.output = ""
+
+    def close(self) -> None:
+        if self.app.top is self:
+            self.engine.sfx("terminal_off")
+        super().close()
 
     def unlocked(self) -> None:
         self.term.locked = False

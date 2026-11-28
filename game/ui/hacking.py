@@ -92,6 +92,7 @@ class LatticeHack(State):
         e = self.engine
         if self.glyph_at(col, row) == self.seq[self.idx]:
             self.idx += 1
+            e.sfx("hack_tick")
             self.flash, self.flash_col = 0.25, C.GOOD
             if self.idx >= len(self.seq):
                 self.finish(True)
@@ -101,6 +102,7 @@ class LatticeHack(State):
             self.left -= 2.0
             self.flash, self.flash_col = 0.35, C.BAD
             e.make_noise(e.player.x, e.player.y, 4, "you")
+            e.sfx("access_denied")
             e.say("*SPARK* - wrong signal.", C.WARN)
 
     def finish(self, ok: bool) -> None:
@@ -109,10 +111,12 @@ class LatticeHack(State):
         self.end_t = self.app.t
         if ok:
             self.outcome = "LOCK RELEASED"
+            e.sfx("hack_success")
             e.stats["hacks"] += 1
             e.unlock(self.door, "the splicer chirps - lockdown released")
         else:
             self.outcome = "SIGNAL LOST - PANEL ALARM"
+            e.sfx("hack_fail")
             e.make_noise(self.door.x, self.door.y, 13, "you")
             e.alert("The door panel BLARES an alarm!", C.MSG_ALERT)
 
@@ -235,13 +239,16 @@ class CipherHack(State):
         e = self.engine
         exact, near = self.score(self.code, self.entry)
         self.history.append((self.entry, exact, near))
+        e.sfx("cipher_peg")
         self.entry = ""
         e.pass_time(15)
         if exact == self.LENGTH:
             self.done, self.result = True, "ACCESS GRANTED"
+            e.sfx("hack_success")
             self.screen.unlocked()
         elif len(self.history) >= self.tries:
             self.done, self.result = True, "LOCKOUT - INTRUSION ALARM"
+            e.sfx("hack_fail")
             self.screen.term.lockout_until = e.time + 600
             e.make_noise(e.player.x, e.player.y, 10, "you")
             e.alert("The terminal howls an intrusion alarm!", C.MSG_ALERT)

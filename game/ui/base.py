@@ -204,6 +204,7 @@ class Row:
 
 @dataclass
 class MenuList:
+    sound = None                        # App sets this: callable(effect name)
     rows: list
     cursor: int = 0
     scroll: int = 0
@@ -275,7 +276,17 @@ class MenuList:
         return None
 
     def handle(self, event) -> Any:
-        """Returns the chosen row's key on Enter/click, else None."""
+        """Returns the chosen row's key on Enter/click, else None. Plays the menu sounds."""
+        before = self.cursor
+        key = self._handle(event)
+        if MenuList.sound is not None:
+            if key is not None:
+                MenuList.sound("ui_select")
+            elif self.cursor != before:
+                MenuList.sound("ui_move")
+        return key
+
+    def _handle(self, event) -> Any:
         if isinstance(event, tcod.event.KeyDown):
             if event.sym in UP_KEYS:
                 self.move(-1)
@@ -463,6 +474,9 @@ class App:
         self.shake = 0.0
         self.live_clock = 0.0
         self.fonts = None                   # fonts.FontManager for the current tileset (main.py)
+        from ..audio import NullAudio
+        self.audio = NullAudio()            # main.py swaps in audio.Audio
+        MenuList.sound = lambda name: self.audio.play(name)
         self.sprites: list = []             # drawn over the console this frame (ui/backdrop.ShipSprite)
 
     @property
@@ -507,6 +521,7 @@ class App:
             self.running = False
             return
         top.update(dt)
+        self.audio.update(dt, self)
         eng = self.engine
         if eng is not None and top.live and not eng.dead and not eng.ending:
             self.live_clock += dt

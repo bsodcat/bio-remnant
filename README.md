@@ -80,6 +80,22 @@ Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT`.
 | `tcod.noise.Noise`: light flicker, title windows, explosion | `game/world.py`, `game/ui/*.py` |
 | `tcod.event`: keys, mouse motion/buttons/wheel, `event.wait(timeout)` real-time loop | `main.py`, `game/ui/*.py` |
 
+## Sound
+
+All music and sound effects are synthesised from scratch, with no samples, and played through tcod's SDL
+audio (`game/audio.py`). Volumes are in Options.
+
+- **Music follows the situation**, crossfading between seamless 90 s loops:
+  - **Menus:** quiet strings, with every 5 minutes a minute of the reactor cue.
+  - **Exploring:** a breathing drone, the hull groaning, metal ticking.
+  - **Hunted** by the Remnant: a heartbeat, scraping in the walls.
+  - **Reactor armed:** a pulsing countdown.
+- **Sound effects** for menus, terminals, hacks, keypads, doors, lockers, vents, the tracker, every item,
+  and the custodians' robot voices. Effects out on the deck are panned and fade with distance.
+
+The sounds are rendered into `audio/` by `python tools/build_audio.py` (needs `scipy`; the game doesn't).
+To audition them: `python tools/ambient.py play title` or `python tools/sfx.py play`.
+
 ## Fonts
 
 Options > Font (Enter opens the list; moving the cursor previews each font on the whole screen):

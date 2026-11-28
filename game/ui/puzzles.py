@@ -145,6 +145,7 @@ class ConduitPuzzle(State):
         self.cells[r][c] = rotate(self.cells[r][c], by)
         self.moves += 1
         e = self.engine
+        e.sfx("hack_tick")
         e.pass_time(3)
         if self.moves % 4 == 0:
             e.make_noise(e.player.x, e.player.y, 2, "you")
@@ -154,6 +155,7 @@ class ConduitPuzzle(State):
             d = e.deck
             d.breaker_ok = True
             e.flags["breaker"] = True
+            e.sfx("breaker_on")
             e.say("The breaker slams home. Deck B's grid surges back to life.", C.MSG_GOOD)
             e.say("The cargo lift still needs power routed to it at the junction.", C.MSG_SYSTEM)
             e.make_noise(e.player.x, e.player.y, 9, "you")
@@ -262,6 +264,7 @@ class RewirePanel(State):
                 self.msg = f"Not enough power: {d.budget - d.power_used()} free, {s.label} needs {s.cost}."
                 return
         s.on = not s.on
+        e.sfx("toggle_on" if s.on else "power_down")
         d.dirty()
         e.pass_time(5)
         e.make_noise(e.player.x, e.player.y, 3, "you")
@@ -346,6 +349,7 @@ class KeypadScreen(State):
             self.submit()
         elif len(self.entry) < 4:
             self.entry += k
+            e.sfx("keypad_press")
             e.pass_time(2)
             if len(self.entry) == 4:
                 self.submit()
@@ -355,6 +359,7 @@ class KeypadScreen(State):
         if self.entry == self.code:
             self.done = True
             self.status, self.status_t = "ACCEPTED", self.app.t
+            e.sfx("keypad_ok")
             if self.target == "reactor":
                 e.flags["override"] = True
                 e.arm()
@@ -362,6 +367,7 @@ class KeypadScreen(State):
                 e.unlock(self.target, "keypad accepts the code")
         else:
             self.status, self.status_t = "DENIED", self.app.t
+            e.sfx("access_denied")
             e.make_noise(e.player.x, e.player.y, 4, "you")
             e.say("BZZT. Wrong code.", C.WARN)
             self.entry = ""

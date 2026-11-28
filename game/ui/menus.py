@@ -171,6 +171,7 @@ class SaveDialog(ConfirmDialog):
         if e.dead:
             return
         if save.save(e):
+            e.sfx("save_station")
             e.say("Progress recorded at the comm station.", C.MSG_GOOD)
         else:
             e.say("The comm station sputters - save failed (disk?).", C.BAD)

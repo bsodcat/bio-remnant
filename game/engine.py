@@ -66,6 +66,7 @@ class Engine:
         self.env_clock = 0
         self.messages: list[Message] = []
         self.requests: list[tuple] = []
+        self.fx: list[tuple] = []          # sound effects for the UI to play (audio.py)
         self.notes: list[tuple[str, str]] = []          # datapad: (title, body)
         self.known_codes: dict[str, str] = {}           # door/console label -> code
         self.flags: dict = {"left_start": False, "breaker": False, "override": False,
@@ -96,6 +97,7 @@ class Engine:
     def __getstate__(self):
         state = self.__dict__.copy()
         state["requests"] = []
+        state["fx"] = []
         state["ripples"] = []
         state["shake"] = 0.0
         return state
@@ -391,8 +393,14 @@ class Engine:
         a.moved = False
         if self.pings:
             near = min(math.hypot(x - p.x, y - p.y) for x, y, _, _ in self.pings)
+            self.sfx("tracker_ping_close" if near < 7 else "tracker_ping")
             if near < 7:
                 self.make_noise(p.x, p.y, 2, "tracker")   # the chirp carries
+
+    def sfx(self, name: str, x: int | None = None, y: int | None = None) -> None:
+        """Queue a sound effect (audio.py plays it). With x, y it's placed on the deck: panned
+        and faded by its distance from you."""
+        self.__dict__.setdefault("fx", []).append((name, x, y, self.deck_letter))
 
     # ------------------------------------------------------------------ dying, winning
     def kill(self, cause: str) -> None:
@@ -430,6 +438,7 @@ class Engine:
             self.say("The flashlight's battery is flat.", C.WARN)
             return
         p.flashlight = not p.flashlight
+        self.sfx("flashlight_on" if p.flashlight else "flashlight_off")
         self.say("Flashlight on." if p.flashlight else "Flashlight off.", C.MSG_SYSTEM)
         self.update_fov()
         self.compute_visibility()
@@ -443,6 +452,7 @@ class Engine:
             self.say("The tracker is out of power.", C.WARN)
             return
         p.tracker_up = not p.tracker_up
+        self.sfx("tracker_raise" if p.tracker_up else "toggle_off")
         self.say("Tracker raised." if p.tracker_up else "Tracker lowered.", C.MSG_SYSTEM)
         self.update_pings()
 
@@ -538,6 +548,7 @@ class Engine:
             fuel = p.inventory.pop("fuel", 0)
             p.fuel = min(100, 40 + 30 * fuel)
         d = ITEMS[kind]
+        self.sfx("pickup")
         self.say(f"Picked up: {d.name}{'' if qty == 1 else f' x{qty}'}.", C.MSG_ITEM)
         if kind == "splicer":
             self.say("The splicer hums. You can hack lockdown doors and terminals now.", C.MSG_GOOD)
@@ -549,6 +560,7 @@ class Engine:
         d, p = self.deck, self.player
         if not d.door_blocked(door):
             d.set_door(door, True)
+            self.sfx("door_open", door.x, door.y)
             self.say(f"The {door.label} door slides open.", C.MSG_SYSTEM)
             self.act(10, 2 if p.crouched else 4)
             return True
@@ -556,6 +568,7 @@ class Engine:
             if p.has("splicer"):
                 self.requests.append(("hack", door))
             else:
+                self.sfx("door_locked", door.x, door.y)
                 self.say("LOCKDOWN. The panel wants an override - or a splicer.", C.WARN)
             return False
         if door.lock in ("amber", "red"):
@@ -563,9 +576,12 @@ class Engine:
             if p.has(card):
                 door.released = True
                 d.set_door(door, True)
+                self.sfx("keypad_ok", door.x, door.y)
+                self.sfx("door_open", door.x, door.y)
                 self.say(f"You swipe the {ITEMS[card].name}. The {door.label} door opens.", C.MSG_GOOD)
                 self.act(10, 3)
                 return True
+            self.sfx("access_denied", door.x, door.y)
             self.say(f"{door.label}: {door.lock.upper()} clearance required.", C.WARN)
             return False
         if door.lock == "keypad":
@@ -584,6 +600,7 @@ class Engine:
         fx, fy = p.x + p.facing[0], p.y + p.facing[1]
         door = next((x for x in doors if (x.x, x.y) == (fx, fy)), doors[0])
         d.set_door(door, False)
+        self.sfx("door_close", door.x, door.y)
         self.say(f"You close the {door.label} door.", C.MSG_SYSTEM)
         self.act(8, 2 if p.crouched else 4)
         return True
@@ -591,6 +608,7 @@ class Engine:
     def unlock(self, door: Door, how: str) -> None:
         door.released = True
         self.deck.set_door(door, True)
+        self.sfx("door_open", door.x, door.y)
         self.say(f"{door.label}: {how}.", C.MSG_GOOD)
 
     # ------------------------------------------------------------------ interaction
@@ -707,6 +725,7 @@ class Engine:
         p.flashlight = False
         a.saw_hide = watched
         self.stats["hidden"] += 1
+        self.sfx("locker")
         self.say("You squeeze into the locker. H to hold your breath, any move to get out.", C.MSG_SYSTEM)
         self.act(14, 2)
         return True
@@ -722,6 +741,7 @@ class Engine:
                 p.x, p.y = x, y
                 p.hidden_in = None
                 p.holding_breath = False
+                self.sfx("locker")
                 self.say("You ease the locker open and step out.", C.MSG_SYSTEM)
                 self.act(12, 3)
                 return True
@@ -735,6 +755,7 @@ class Engine:
         p.in_vent = True
         p.flashlight = False
         p.stance = "sneak"
+        self.sfx("vent_crawl")
         self.say("You pull the grate aside and haul yourself into the crawlspace.", C.MSG_SYSTEM)
         self.act(20, 3)
         return True
@@ -745,6 +766,7 @@ class Engine:
             self.say("Something's standing under the grate.", C.WARN)
             return False
         p.in_vent = False
+        self.sfx("vent_crawl")
         self.say("You drop out of the vent.", C.MSG_SYSTEM)
         self.act(14, 4)
         return True
@@ -781,6 +803,7 @@ class Engine:
         self.alert(f"SHIP VOICE: \"Reactor overload sequence initiated. {secs // 60}:{secs % 60:02d} to "
                    "detonation.\"", C.ALARM)
         self.say("Klaxons. Red light everywhere. Somewhere in the ship, something screams back.", C.MSG_STORY)
+        self.sfx("klaxon")
         ai.enrage(self)
 
     def clamps(self, feat: dict) -> bool:
@@ -821,11 +844,13 @@ class Engine:
         feat = self.deck.features[pos]
         feat["progress"] = feat.get("progress", 0) + 1
         self.make_noise(pos[0], pos[1], 7, "interlock")
+        self.sfx("hack_tick", pos[0], pos[1])
         self.pass_time(TICKS)
         if feat["progress"] >= 8 and not feat["open"]:
             feat["open"] = True
             self.flags["interlocks"][feat["id"]] = True
             n = sum(self.flags["interlocks"])
+            self.sfx("breaker_on", pos[0], pos[1])
             self.say(f"The interlock shears open with a bang. ({n}/3 released)", C.MSG_GOOD)
             self.shake = 0.3
             self.make_noise(pos[0], pos[1], 12, "interlock")
@@ -845,6 +870,7 @@ class Engine:
             a.next_act = max(a.next_act, self.time + self.rng.randint(5, 40))
             a.path = []
         self.visible = np.zeros((self.deck.w, self.deck.h), bool)
+        self.sfx("lift")
         self.say(f"The lift grinds to Deck {dest}: {self.deck.name}.", C.MSG_STORY)
         ai.player_changed_deck(self, old)
         self.act(40, 6)
@@ -889,12 +915,14 @@ class Engine:
                 return False
             p.take(kind)
             p.hp = min(p.max_hp, p.hp + 45)
+            self.sfx("trauma_kit")
             self.say("You tear open the trauma kit and patch yourself up.", C.MSG_GOOD)
             self.act(30, 2)
             return True
         if kind == "battery":
             p.take(kind)
             p.battery = min(100.0, p.battery + 50)
+            self.sfx("toggle_on")
             self.say(f"Power cell swapped in. Battery {p.battery:.0f}%.", C.MSG_GOOD)
             self.act(8, 1)
             return True
@@ -930,11 +958,13 @@ class Engine:
         p.facing = (int(np.sign(tx - p.x)), int(np.sign(ty - p.y)))
         if kind == "noisemaker":
             self.noisemakers.append([x, y, self.deck_letter, self.time + 60])
+            self.sfx("noisemaker", x, y)
             self.say("The noisemaker clatters away and starts to SHRIEK.", C.MSG_ITEM)
             self.make_noise(x, y, 16, "noisemaker")
         elif kind == "flare":
             self.flares.append([x, y, self.deck_letter, self.time + 700])
             d.decals[(x, y)] = ("¡", (255, 120, 80))
+            self.sfx("flare", x, y)
             self.say("The flare sputters into hot red light.", C.MSG_ITEM)
             self.make_noise(x, y, 6, "flare")
             d.dirty()
@@ -947,6 +977,9 @@ class Engine:
                     n += 1
             self.say(f"The EMP charge pops with a blue crack.{' Custodians drop!' if n else ''}", C.MSG_ITEM)
             self.make_noise(x, y, 8, "emp")
+            self.sfx("emp", x, y)
+            if n:
+                self.sfx("custodian_shutdown", x, y)
         self.act(10, 2)
         return True
 
@@ -954,6 +987,7 @@ class Engine:
         """A flamethrower burst towards (tx, ty): a short cone. Fire is the one thing it fears."""
         p, d = self.player, self.deck
         if p.fuel < 20:
+            self.sfx("flashlight_off")
             self.say("*click* - the flamethrower's dry.", C.WARN)
             return False
         p.fuel -= 20
@@ -983,6 +1017,7 @@ class Engine:
                 if drone.hp <= 0:
                     drone.alive = False
                     self.say(f"The {drone.name} melts down in a shower of sparks.", C.MSG_GOOD)
+        self.sfx("flamethrower")
         self.say("WHOOMPH - a tongue of fire rolls down the corridor.", C.MSG_ITEM)
         self.act(12, 12)
         return True
@@ -990,10 +1025,13 @@ class Engine:
     def use_baton(self, drone: Drone) -> bool:
         p = self.player
         if p.battery < 25:
+            self.sfx("toggle_off")
             self.say("The baton fizzles - not enough charge.", C.WARN)
             return False
         p.battery -= 25
         drone.stunned_until = self.time + 300
+        self.sfx("stun_baton")
+        self.sfx("custodian_shutdown", drone.x, drone.y)
         drone.state, drone.path = "patrol", []
         self.say(f"You jam the baton into {drone.name}. It locks up, twitching.", C.MSG_GOOD)
         self.act(10, 5)

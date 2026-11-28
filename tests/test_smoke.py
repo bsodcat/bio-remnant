@@ -433,6 +433,77 @@ class UITests(unittest.TestCase):
         self.assertNotIn("{", screen)
         self.assertIn("HOW TO SURVIVE", screen)
 
+    def test_audio_assets_cover_every_sound_used(self):
+        """Every sfx("...") / play("...") name in the code, and every music cue, has a WAV."""
+        import re
+        from game import audio as A
+        root = Path(__file__).resolve().parent.parent
+        names = set()
+        for path in list((root / "game").rglob("*.py")) + [root / "main.py"]:
+            src = path.read_text(encoding="utf-8")
+            names |= set(re.findall(r'\b(?:sfx|play|sound)\("([a-z_]+)"', src))
+            names |= {m for pair in re.findall(r'(?:sfx|play)\("([a-z_]+)" if [^"]+ else "([a-z_]+)"', src)
+                      for m in pair}
+        names -= {"music", "sfx"}
+        self.assertGreater(len(names), 30)
+        missing = [n for n in sorted(names) if not (root / "audio" / "sfx" / f"{n}.wav").exists()]
+        self.assertEqual(missing, [])
+        for cue in ("title", "quarantine", "hunted", "reactor"):
+            x = A.load_wav(root / "audio" / "music" / f"{cue}.wav")
+            self.assertEqual(x.shape[1], 2)
+            self.assertAlmostEqual(len(x) / A.RATE, 90.0, delta=0.1)
+        self.assertEqual(A.load_wav(root / "audio" / "sfx" / "emp.wav").ndim, 1)
+
+    def test_music_follows_the_situation(self):
+        from game import audio as A
+        from game.ai import HUNT
+
+        class Fake:                       # the state choose_music keeps on the Audio object
+            menu_clock = 0.0
+            hunt_hold = 0.0
+
+        au = Fake()
+        self.app.engine = None
+        self.assertEqual(A.choose_music(self.app, au, 1.0)[0], "title")
+        self.assertEqual(A.choose_music(self.app, au, 299.5)[0], "reactor")    # 5 min in
+        self.assertEqual(A.choose_music(self.app, au, 59.0)[0], "reactor")
+        self.assertEqual(A.choose_music(self.app, au, 1.0)[0], "title")       # back after a minute
+        self.app.engine = e = Engine(4242, "Hardened")
+        self.assertEqual(A.choose_music(self.app, au, 0.1)[0], "quarantine")
+        self.assertEqual(au.menu_clock, 0.0)                                   # restarts next visit
+        e.alien.deck, e.alien.state = e.deck_letter, HUNT
+        self.assertEqual(A.choose_music(self.app, au, 0.1)[0], "hunted")
+        e.alien.state = "roam"
+        self.assertEqual(A.choose_music(self.app, au, 5.0)[0], "hunted")       # held after the hunt
+        self.assertEqual(A.choose_music(self.app, au, 8.0)[0], "quarantine")
+        e.flags["armed_at"] = e.time
+        self.assertEqual(A.choose_music(self.app, au, 0.1)[0], "reactor")
+        e.dead = "test"
+        self.assertIsNone(A.choose_music(self.app, au, 0.1)[0])
+
+    def test_game_events_queue_sounds(self):
+        e = Engine(4242, "Hardened")
+        e.fx.clear()
+        e.gain("tracker", 1)
+        e.toggle_flashlight()
+        e.toggle_tracker()
+        names = [f[0] for f in e.fx]
+        self.assertEqual(names, ["pickup", "flashlight_on", "tracker_raise"])
+        door = next(d for d in e.deck.doors.values() if d.room == e.start_room)
+        e.fx.clear()
+        e.unlock(door, "test")
+        self.assertEqual(e.fx[0][:3], ("door_open", door.x, door.y))           # positional
+        import pickle
+        e.fx.append(("emp", 1, 1, "B"))
+        self.assertEqual(pickle.loads(pickle.dumps(e)).fx, [])                 # never saved
+        # the volume rows
+        from game.ui.title import OptionsScreen
+        self.app.push(OptionsScreen(self.app))
+        opts = self.app.top
+        opts.menu.cursor = next(i for i, r in enumerate(opts.menu.rows) if r.key == "music_volume")
+        self.send(ev_key(tcod.event.KeySym.LEFT))
+        self.assertEqual(self.app.settings.music_volume, 50)
+
     def test_live_banner_while_hacking(self):
         """Live screens (hacks, terminals, puzzles) say the game isn't paused; others don't."""
         from game.ui import game as G, hacking, puzzles

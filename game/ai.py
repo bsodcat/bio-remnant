@@ -455,6 +455,7 @@ def drone_act(engine: "Engine", dr: Drone) -> None:
         if dr.state != "hostile":
             engine.alert(f"{dr.name.upper()}: \"CREW MEMBER. REMAIN WHERE YOU ARE.\"", C.DRONE)
             engine.make_noise(dr.x, dr.y, 12, "drone")
+            engine.sfx("custodian_alert", dr.x, dr.y)
             dr.spoke_at = engine.time
         dr.state, dr.last_seen, dr.lost = "hostile", (p.x, p.y), 0
     if dr.state == "hostile":
@@ -468,7 +469,9 @@ def drone_act(engine: "Engine", dr: Drone) -> None:
                 ["PLEASE REMAIN CALM.", "COMPLIANCE IS MANDATORY.", "YOU ARE IN A RESTRICTED AREA.",
                  "MEDICAL ASSISTANCE IS EN ROUTE."]) + "\"", C.DRONE)
             engine.make_noise(dr.x, dr.y, 10, "drone")
+            engine.sfx("custodian_talk", dr.x, dr.y)
         if max(abs(dr.x - p.x), abs(dr.y - p.y)) == 1 and not p.hidden_in and not p.in_vent:
+            engine.sfx("custodian_servo", dr.x, dr.y)
             engine.hurt(engine.rng.randint(11, 18), f"{dr.name} strikes you")
             dr.next_act = engine.time + 14
             return

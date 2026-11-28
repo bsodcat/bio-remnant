@@ -285,6 +285,8 @@ class OptionsScreen(State):
                 Row("Font  (Enter: list)", "font", right=f"◄ {s.font} ►"),
                 Row("Font size" if not self.fonts.info.bitmap else "Font zoom", "font_size",
                     right=f"◄ {self.fonts.size_label()} ►"),
+                Row("Music volume", "music_volume", right=f"◄ {s.music_volume:>3}% ►"),
+                Row("Sound effects volume", "sfx_volume", right=f"◄ {s.sfx_volume:>3}% ►"),
                 Row("Pixel-perfect scaling", "pixel_perfect", right=onoff(s.pixel_perfect)),
                 Row("CRT shader (Royale-style)", "crt", right=onoff(s.crt)),
                 Row("Start maximised", "maximized", right=onoff(s.maximized)),
@@ -322,11 +324,18 @@ class OptionsScreen(State):
                 apply_font(self.app, s.font, scale=nxt)
             else:
                 apply_font(self.app, s.font, size=nxt)
+        elif key in ("music_volume", "sfx_volume"):
+            cur = getattr(s, key)
+            nxt = (cur + 10) % 110 if enter else max(0, min(100, cur + 10 * by))
+            setattr(s, key, nxt)
+            self.app.audio.play("ui_select")            # hear the new level
         elif key == "fullscreen":
             s.fullscreen = not s.fullscreen
             display.set_fullscreen(self.app.context, s.fullscreen)
+            self.app.audio.play("toggle_on" if s.fullscreen else "toggle_off")
         else:
             setattr(s, key, not getattr(s, key))
+            self.app.audio.play("toggle_on" if getattr(s, key) else "toggle_off")
         s.save()
         self.build()
 
@@ -361,7 +370,7 @@ class OptionsScreen(State):
             self.backdrop.draw(console, self.app.t, current_fonts(self.app).tileset, self.app.sprites)
         else:
             console.clear()
-        w, h = 64, 19
+        w, h = 64, 21
         x, y = (console.width - w) // 2, (console.height - h) // 2
         box(console, x, y, w, h, "OPTIONS", bg=(4, 8, 10))
         self.menu.draw(console, x + 3, y + 2, w - 6, len(self.menu.rows))

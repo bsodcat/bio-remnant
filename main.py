@@ -41,6 +41,8 @@ def main() -> None:
     with display.new_context(settings, tileset) as context:
         app = App(context, settings, console)
         app.fonts = fonts
+        from game.audio import Audio
+        app.audio = Audio(settings)
         app.push(TitleScreen(app))
         presenter = Presenter(context)
         last = time.perf_counter()
@@ -85,7 +87,11 @@ def main() -> None:
                     if pos is not None:
                         app.mouse = (int(pos[0]), int(pos[1]))
                 if app.top is not None:
+                    depth = len(app.stack)
                     app.top.on_event(event)
+                    if (isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.ESCAPE
+                            and len(app.stack) < depth):
+                        app.audio.play("ui_back")
 
 
 if __name__ == "__main__":
