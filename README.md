@@ -6,20 +6,29 @@ You're the last living crew member of the deep-salvage ship **DSV CALDERA VANE**
 brought back from Kessra IV is loose in the ducts. You can't kill it. Hack your way through a
 locked-down ship, arm the reactor's self-destruct, and reach the shuttle before it goes up.
 
-![Out of quarantine on Deck B: flashlight on, the motion tracker picking up movement](docs/screenshots/game.png)
+![Waking in Cryogenics, splicing the lockdown door and heading out onto Deck B with the flashlight and tracker up](docs/screenshots/explore.gif)
 
 **Windows:** download `bio-remnant.exe` from the [latest release](../../releases/latest) and run it.
+
+## In motion
+
+| | |
+|---|---|
+| ![A custodian follows you down a corridor, reciting its script](docs/screenshots/chase.gif) | ![Across the docking pad into NARROW MERCY, then the launch](docs/screenshots/escape.gif) |
+| A custodian follows you down a corridor: *"You have been reported deceased. Would you like to dispute this report?"* | The escape: across the docking pad with the reactor counting down, into NARROW MERCY, and away |
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Title screen: A derelict ship, about to pull away from the gas giant](docs/screenshots/title.png) | ![Deck map](docs/screenshots/map.png) |
-| Title: A derlict ship pulls away and shrinks into the dark | Deck map: explored rooms, locks, lifts and terminals |
+| ![Title screen: a derelict ship, about to pull away from the gas giant](docs/screenshots/title.png) | ![Deck map](docs/screenshots/map.png) |
+| Title: a derelict ship pulls away and shrinks into the dark | Deck map: explored rooms, locks, lifts and terminals |
 | ![Signal Lattice door hack](docs/screenshots/hack-lattice.png) | ![Observation terminal](docs/screenshots/terminal.png) |
 | Splicer **Signal Lattice**: pick the glyphs in order before the window closes | Crew terminals: logs, codes and systems (ship time keeps running) |
 | ![Main breaker conduit puzzle](docs/screenshots/conduit.png) | ![The same corridor in the IBM VGA 9x16 ROM font](docs/screenshots/game-vga9x16.png) |
 | Conduit routing: rotate pipes to bring the breaker back | Options > Font: the same corridor in the IBM VGA 9x16 ROM font |
+| ![Out of quarantine on Deck B: flashlight on, the motion tracker picking up movement](docs/screenshots/game.png) | |
+| Out on Deck B: flashlight on, the motion tracker picking up movement | |
 
 ## Run
 
@@ -28,9 +37,13 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Tests (headless, ~8 s): `python -m unittest discover -s tests`
+Tests (headless, ~20 s): `python -m unittest discover -s tests`
 
 Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT`.
+
+The screenshots and GIFs are rendered headless from the real game screens (no window, no sound):
+`python tools/screenshots.py`, `tools/explore_gif.py`, `tools/chase_gif.py` and
+`tools/escape_gif.py`. Each takes an optional seed and output path.
 
 ## Features
 
@@ -69,6 +82,7 @@ Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT`.
 - **Vending machines** for a quick bite of health, if you can stand the noise.
 - **NARROW MERCY** sits docked on the pad in the aft shuttle bay, nose to the bay doors.
 - **Save stations only** (☼). A self-destruct countdown with klaxon lighting, and two endings.
+  The klaxon's flashing can be turned off in Options (Self-destruct flashing).
 - **Full mouse support**: click to walk (with path preview), click to interact, a right-click
   context menu, hover tooltips, clickable HUD slots, menus that follow hover, and wheel
   scrolling in the log and every list.
