@@ -79,6 +79,46 @@ class GenerationTests(unittest.TestCase):
                 self.assertLess(dist[v], np.iinfo(np.int32).max)
 
 
+    def test_hidden_rooms_are_vent_only(self):
+        """Every deck has sealed compartments: no door, unreachable on foot, a grate on the duct
+        tree, and missing from the downloaded schematic."""
+        for seed in (99, 4242):
+            ship, _ = shipgen.generate(seed)
+            for d in ship.decks.values():
+                hidden = [r for r in d.rooms if r.tag == "hidden" and r.kind != "void"]
+                self.assertTrue(hidden, f"deck {d.letter}: no hidden room")
+                on_foot = reachable(d, next(iter(d.arrive.values())), ("red", "amber", "keypad", "lockdown"))
+                ducts = tcod.path.maxarray((d.w, d.h), np.int32)
+                ducts[d.vents[0]] = 0
+                tcod.path.dijkstra2d(ducts, d.duct.astype(np.int32), 2, None, out=ducts)
+                for r in hidden:
+                    self.assertEqual(r.doors, [])
+                    floor = [c for c in r.cells() if d.tiles[c] != T.VENT]
+                    self.assertFalse(any(on_foot[c] for c in floor), r.name)
+                    grates = [v for v in d.vents if d.room_id[v] == r.id]
+                    self.assertTrue(grates and ducts[grates[0]] < np.iinfo(np.int32).max, r.name)
+                    self.assertTrue(d.secret[r.xs, r.ys].all())
+        self.assertTrue(any(r.name == "Science Blister" for r in ship.decks["C"].rooms))
+        # the schematic maps the deck but not the sealed compartments
+        e = Engine(99, "Survivor")
+        b = e.ship.decks["B"]
+        e.apply_terminal("schematic", "B")
+        self.assertTrue(b.explored[b.arrive["A"]])
+        self.assertFalse(b.explored[b.secret].any())
+
+    def test_reference_landmarks(self):
+        ship, _ = shipgen.generate(7)
+        names = {L: {r.name for r in d.rooms if r.kind != "void"} for L, d in ship.decks.items()}
+        for want in ("Bridge", "Medlab", "Galley", "Hypersleep Vault", "Comms Room"):
+            self.assertIn(want, names["A"])
+        for want in ("Air Scrubbers", "Security Office", "Cold Storage", "Breaker Room"):
+            self.assertIn(want, names["B"])
+        for want in ("Reactor Core", "Reactor Control", "Shuttle Bay", "Cargo Bay 1", "Interlock Gamma"):
+            self.assertIn(want, names["C"])
+        b = ship.decks["B"]
+        self.assertEqual(b.place_name(*shipgen.L.BLUEPRINTS["B"]["hubs"][1][1:3]), "Junction B-2")
+
+
 class EngineTests(unittest.TestCase):
     def test_random_play(self):
         e = Engine(1234, "Hardened")

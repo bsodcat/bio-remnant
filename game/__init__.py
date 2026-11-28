@@ -7,7 +7,8 @@ Package map (grep for "tcod:" to find every place a tcod feature is used):
     game/display.py    font loading (TrueType -> pixel tileset), context creation
     game/colors.py     palette
     game/tiles.py      tile ids and their graphics/flags as numpy lookup tables
-    game/shipgen.py    procedural decks: hull, corridors, BSP rooms, doors, vents, lights
+    game/layout.py     deck blueprints: hull outline, hubs, corridors, landmarks; room shapes
+    game/shipgen.py    builds decks on the blueprints: shaped BSP side rooms, hidden rooms, doors, vents
     game/world.py      Deck / Door / Light / Ship data, pathing graphs, lighting
     game/entities.py   player, the Remnant, custodian drones, items, containers
     game/items.py      item catalogue and what they do

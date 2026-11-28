@@ -1,24 +1,31 @@
-"""Procedural decks.
+"""Procedural decks on a fixed ship.
 
-Each deck is built the same way, then dressed for its role:
+The ship's skeleton is fixed (game/layout.py, traced from the reference deck plans); everything
+hung on it is procedural. Each deck is built the same way:
 
-1.  HULL      a long capsule with a tapered nose (fore = left, aft = right)
-2.  SPINE     a 3-wide main corridor along the middle, 2-wide cross corridors every ~27 tiles,
-              and sometimes a 1-wide service corridor through a block (loops matter in a
-              stealth game - you need ways around the thing hunting you)
-3.  BLOCKS    the spaces between corridors are cut into rooms with tcod.bsp
-4.  DOORS     every room gets one door to a corridor, or to a neighbour if it has none; rooms
+1.  HULL      the traced outline: stepped three-prong nose, docking stub, tall aft section
+2.  SOLIDS    tankage blocks, the landing claw chamber, the hyperdrive machinery space
+3.  SKELETON  octagonal junction hubs and 3-wide corridors (with 45-degree runs), the lifts,
+              then the deck's named landmark rooms (bridge, medlab, reactor...). A landmark that
+              ends up walled off gets a 1-wide connector dug to the nearest corridor
+4.  FILLER    tcod.bsp cuts the deck into leaves; in each leaf we try a uniquely shaped room
+              (octagon, ellipse, L, T, U, cross, hex pod, pillared hall...) where it fits the
+              free space AND sits one bulkhead away from a corridor or another side room, so
+              rooms bud off the skeleton and off each other in suites
+5.  HIDDEN    a few leftover pockets become sealed compartments with no door at all - only a
+              vent grate tied into the duct network. They're missing from the deck schematic
+6.  DOORS     every room gets one door to a corridor, or to a neighbour if it has none; rooms
               with exactly one door and nothing behind them can be locked "special" rooms,
               so a lock can never cut off the rest of the deck
-5.  DRESSING  furniture by room kind, lights, vents + ducts, terminals, consoles, loot, drones
+7.  DRESSING  furniture by room kind, lights, vents + ducts, terminals, consoles, loot, drones
 
 The objective chain (what's locked, and where the key for it lies) is in `plan_*` below:
 keys for a lock are always placed somewhere reachable without that lock.
 
 tcod features used here:
-    tcod.bsp.BSP.split_recursive  - room partitioning
+    tcod.bsp.BSP.split_recursive  - leaves for the side rooms
     tcod.random.Random            - seeded RNG handed to the BSP
-    tcod.path.path2d              - checking every placement keeps the deck connected
+    tcod.path.dijkstra2d          - checking every placement keeps the deck connected
 """
 from __future__ import annotations
 
@@ -31,22 +38,24 @@ import tcod.bsp
 import tcod.path
 import tcod.random
 
+from . import layout as L
 from . import lore
 from . import tiles as T
 from .entities import Container, Drone, Item
 from .items import LOOT
 from .world import Deck, Door, Light, Room, Ship, System, Terminal
 
-W, H = 144, 64
-NOSE = 16
+W, H = L.W, L.H
 DECKS = {"A": "Command & Habitation", "B": "Research & Containment", "C": "Engineering"}
-SECTOR_NAMES = ("Fore", "Mid", "Aft")
+SECTOR_NAMES = tuple(s[0] for s in L.SECTORS)
 DIRS4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 DIRS8 = DIRS4 + ((1, 1), (1, -1), (-1, 1), (-1, -1))
+SOLID_TILES = {"tank": T.TANKAGE, "machinery": T.MACHINERY, "hull": T.HULL}
+EMPTY = (T.WALL, T.HULL, T.VOID, T.TANKAGE, T.MACHINERY)
 
-# room kinds per deck: (kind, display name, weight)
+# room kinds per deck for the procedural side rooms: (kind, display name, weight)
 KINDS = {
-    "A": [("quarters", "Crew Quarters", 5), ("mess", "Mess Hall", 2), ("office", "Officer's Office", 2),
+    "A": [("quarters", "Crew Quarters", 5), ("mess", "Mess Hall", 1), ("office", "Officer's Office", 2),
           ("storage", "Storage", 3), ("hydro", "Hydroponics", 2), ("comms", "Comms Annex", 1),
           ("lockers", "Locker Room", 2), ("rec", "Recreation", 1), ("lav", "Washroom", 2)],
     "B": [("lab", "Research Lab", 5), ("containment", "Containment Cell", 3), ("storage", "Sample Storage", 3),
@@ -56,6 +65,28 @@ KINDS = {
           ("server", "Control Relay", 2), ("lockers", "Crew Lockers", 2), ("office", "Shift Office", 1),
           ("generator", "Aux Generator", 2)],
 }
+HIDDEN_NAMES = ["Sealed Compartment", "Crawlspace Cache", "Maintenance Void", "Stowaway's Nest",
+                "Forgotten Locker Bay", "Ballast Pocket"]
+
+
+def shift(a: np.ndarray, dx: int, dy: int) -> np.ndarray:
+    """out[x, y] = a[x + dx, y + dy], False off the edge."""
+    out = np.zeros_like(a)
+    w, h = a.shape
+    xs, xd = (slice(dx, w), slice(0, w - dx)) if dx >= 0 else (slice(0, w + dx), slice(-dx, w))
+    ys, yd = (slice(dy, h), slice(0, h - dy)) if dy >= 0 else (slice(0, h + dy), slice(-dy, h))
+    out[xd, yd] = a[xs, ys]
+    return out
+
+
+def dilate(a: np.ndarray, r: int = 1) -> np.ndarray:
+    out = a.copy()
+    for _ in range(r):
+        grown = out.copy()
+        for dx, dy in DIRS8:
+            grown |= shift(out, dx, dy)
+        out = grown
+    return out
 
 
 class Gen:
@@ -63,111 +94,215 @@ class Gen:
 
     def __init__(self, deck: Deck, rng: random.Random):
         self.d, self.rng = deck, rng
+        self.bp = L.BLUEPRINTS[deck.letter]
         self.inside = np.zeros((W, H), bool)
         self.interior = np.zeros((W, H), bool)
         self.cy = H // 2
-        self.full = (H - 8) // 2
-        self.xs: list[int] = []
+        self.hubs: list[tuple[int, int]] = []
+        self.landmarks: dict[str, Room] = {}
+        self.leaves: list = []
         self.parent: dict[int, int] = {}       # room -> room it was connected through (-1 = corridor)
 
-    # ------------------------------------------------------------------ 1. hull
+    # ------------------------------------------------------------------ 1. hull, 2. solids
     def hull(self) -> None:
-        cy, full = self.cy, self.full
-        for x in range(2, W - 2):
-            if x < 2 + NOSE:
-                k = 0.33 + 0.67 * ((x - 2) / NOSE) ** 0.5
-            elif x > W - 9:
-                k = 0.86
-            else:
-                k = 1.0
-            hh = int(round(full * k))
-            self.inside[x, cy - hh: cy + hh + 1] = True
+        self.inside = L.polygon(L.HULL)
         inner = self.inside.copy()
         for dx, dy in DIRS8:                    # erode by one: the shell is the outer hull
-            inner &= np.roll(np.roll(self.inside, dx, 0), dy, 1)
+            inner &= shift(self.inside, dx, dy)
         self.interior = inner
         self.d.tiles[self.inside] = T.HULL
         self.d.tiles[inner] = T.WALL
+        self.d.sectors = list(L.SECTORS)
 
-    # ------------------------------------------------------------------ 2. corridors
-    def corridors(self) -> None:
-        rng, cy = self.rng, self.cy
-        seg = (W - 16 - (NOSE + 2)) // 4
-        self.xs = [NOSE + 2 + i * seg + (rng.randint(-2, 2) if 0 < i < 4 else 0) for i in range(5)]
-        for xc in self.xs:
-            for x in (xc, xc + 1):
-                col = self.interior[x]
-                self.d.tiles[x, col] = T.CORRIDOR
-        x0, x1 = self.xs[0], self.xs[-1] + 1
-        self.d.tiles[x0:x1 + 1, cy - 1:cy + 2] = T.CORRIDOR
-        xs = self.xs
-        self.d.sectors = [(SECTOR_NAMES[0], 0, xs[1] + 1), (SECTOR_NAMES[1], xs[1] + 2, xs[3] + 1),
-                          (SECTOR_NAMES[2], xs[3] + 2, W - 1)]
+    def solids(self) -> None:
+        for kind, x0, y0, x1, y1 in self.bp["solids"]:
+            m = np.zeros((W, H), bool)
+            m[x0:x1 + 1, y0:y1 + 1] = True
+            self.d.tiles[m & self.interior] = SOLID_TILES[kind]
 
-    def blocks(self, whole: set[str]) -> list[tuple]:
-        """(name, x0, y0, x1, y1) wall-inclusive rectangles between corridors; splits some by a
-        service corridor."""
-        cy, full, xs, rng = self.cy, self.full, self.xs, self.rng
-        out = [("nose", 2, cy - full, xs[0] - 1, cy + full)]
-        for i in range(len(xs) - 1):
-            xa, xb = xs[i] + 2, xs[i + 1] - 1
-            for side, (y0, y1) in (("top", (cy - full, cy - 2)), ("bot", (cy + 2, cy + full))):
-                name = f"{side}{i}"
-                if name not in whole and y1 - y0 >= 16 and rng.random() < 0.55:
-                    yr = (y0 + y1) // 2 + rng.randint(-2, 2)
-                    self.d.tiles[xa:xb + 1, yr] = np.where(self.interior[xa:xb + 1, yr], T.CORRIDOR,
-                                                           self.d.tiles[xa:xb + 1, yr])
-                    out.append((name + "a", xa, y0, xb, yr - 1))
-                    out.append((name + "b", xa, yr + 1, xb, y1))
-                else:
-                    out.append((name, xa, y0, xb, y1))
-        out.append(("aft", xs[-1] + 2, cy - full, W - 3, cy + full))
-        return out
+    # ------------------------------------------------------------------ 3. skeleton
+    def paint(self, mask: np.ndarray) -> np.ndarray:
+        m = mask & self.interior & (self.d.tiles == T.WALL)
+        self.d.tiles[m] = T.CORRIDOR
+        return m
 
-    # ------------------------------------------------------------------ 3. rooms
-    def carve(self, x0, y0, x1, y1) -> np.ndarray | None:
-        mask = np.zeros((W, H), bool)
-        mask[x0:x1, y0:y1] = True
-        mask &= self.interior & (self.d.tiles == T.WALL)
-        if mask.sum() < 9:
-            return None
-        mask = largest_component(mask)
-        xs, ys = np.nonzero(mask)
-        if xs.max() - xs.min() < 2 or ys.max() - ys.min() < 2:
-            return None
-        return mask
+    def skeleton(self) -> None:
+        d = self.d
+        for name, cx, cy, r in self.bp["hubs"]:
+            m = self.paint(L.shape_mask(("oct", cx, cy, r)))
+            d.area_id[m] = len(d.area_names)
+            d.area_names.append(name)
+            self.hubs.append((cx, cy))
+        for pts in self.bp["corridors"]:
+            self.paint(L.thick_line(pts, 3))
+        for cells, dest, needs, out in self.bp["lifts"]:
+            for c in cells:
+                d.tiles[c] = T.LIFT
+                d.lifts[c] = {"to": dest, "needs": needs}
+            d.tiles[out] = T.CORRIDOR
+            d.arrive[dest] = out
+        for key, (name, kind, spec, extra) in self.bp["rooms"].items():
+            mask = L.shape_mask(spec) & self.free()
+            if mask.sum() < 6:
+                continue
+            room = self.add_room(largest_component(mask), "hidden" if extra.get("hidden") else "fixed")
+            room.kind, room.name = kind, name
+            room.want = extra.get("doors", 1)            # type: ignore[attr-defined]
+            if extra.get("hidden"):
+                self.seal(room, name)
+            self.landmarks[key] = room
+        for room in list(self.landmarks.values()):
+            if room.block == "fixed" and not self.door_spots(room, self.is_corridor):
+                self.connector(room)
+
+    def is_corridor(self, x: int, y: int) -> bool:
+        return self.d.tiles[x, y] == T.CORRIDOR
+
+    def occupied(self) -> np.ndarray:
+        return ~np.isin(self.d.tiles, EMPTY)
+
+    def free(self) -> np.ndarray:
+        """Plain bulkhead with a bulkhead all round it: room floor can go here and still keep a
+        wall between it and everything else."""
+        return self.interior & (self.d.tiles == T.WALL) & ~dilate(self.occupied())
+
+    def connector(self, room: Room) -> bool:
+        """Dig a 1-wide passage from the room, straight out through its wall, to the nearest
+        corridor. The first wall cell stays wall: doors() puts the door there."""
+        t, rid = self.d.tiles, self.d.room_id
+        near_other = dilate((rid >= 0) & (rid != room.id))
+        ok = self.interior & (t == T.WALL) & ~near_other
+        prev: dict = {}
+        q: deque = deque()
+        for x, y in room.cells():
+            for dx, dy in DIRS4:
+                s, o = (x + dx, y + dy), (x + 2 * dx, y + 2 * dy)
+                if t[s] == T.WALL and 0 < o[0] < W - 1 and 0 < o[1] < H - 1 and ok[o] and o not in prev:
+                    if T.WALKABLE[t[s[0] + dy, s[1] + dx]] or T.WALKABLE[t[s[0] - dy, s[1] - dx]]:
+                        continue
+                    prev[o] = None
+                    q.append(o)
+        while q:
+            c = q.popleft()
+            if any(t[c[0] + dx, c[1] + dy] == T.CORRIDOR for dx, dy in DIRS4):
+                while c is not None:
+                    t[c] = T.CORRIDOR
+                    c = prev[c]
+                return True
+            for dx, dy in DIRS4:
+                n = (c[0] + dx, c[1] + dy)
+                if n not in prev and ok[n]:
+                    prev[n] = c
+                    q.append(n)
+        return False
 
     def add_room(self, mask: np.ndarray, block: str) -> Room:
         xs, ys = np.nonzero(mask)
         room = Room(len(self.d.rooms), int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()), xs, ys)
         room.sector = self.d.sector_of(int(xs.mean()))
         room.block = block                         # type: ignore[attr-defined]
+        room.want = 1                              # type: ignore[attr-defined]
         self.d.tiles[mask] = T.FLOOR
         self.d.room_id[mask] = room.id
         self.d.rooms.append(room)
         return room
 
-    def rooms(self, whole: set[str]) -> None:
-        seed = self.rng.getrandbits(31)
-        for name, x0, y0, x1, y1 in self.blocks(whole):
-            if any(name.startswith(w) for w in whole):
-                mask = self.carve(x0 + 1, y0 + 1, x1, y1)
-                if mask is not None:
-                    self.add_room(mask, name)
-                continue
-            # tcod: binary space partitioning of the block into rooms
-            bsp = tcod.bsp.BSP(x=x0, y=y0, width=x1 - x0, height=y1 - y0)
-            bsp.split_recursive(depth=3, min_width=7, min_height=6, max_horizontal_ratio=1.7,
-                                max_vertical_ratio=1.7, seed=tcod.random.Random(seed=seed))
-            seed += 1
-            for node in bsp.pre_order():
-                if node.children:
-                    continue
-                mask = self.carve(node.x + 1, node.y + 1, node.x + node.width, node.y + node.height)
-                if mask is not None:
-                    self.add_room(mask, name)
+    # ------------------------------------------------------------------ 4. filler
+    def door_targets(self) -> np.ndarray:
+        """Cells where room floor would be exactly one bulkhead from a corridor or a side room:
+        a door can go between them."""
+        t, rid = self.d.tiles, self.d.room_id
+        side = np.zeros((W, H), bool)
+        for room in self.d.rooms:
+            if room.block == "filler":
+                side[room.xs, room.ys] = True
+        target = (t == T.CORRIDOR) | (side & (rid >= 0))
+        wall = t == T.WALL
+        out = np.zeros((W, H), bool)
+        for dx, dy in DIRS4:
+            out |= shift(wall, dx, dy) & shift(target, 2 * dx, 2 * dy)
+        return out
 
-    # ------------------------------------------------------------------ 4. doors
+    def leaves_bsp(self) -> None:
+        # tcod: binary space partitioning of the whole deck; each leaf is a slot for one room
+        bsp = tcod.bsp.BSP(x=2, y=2, width=W - 4, height=H - 4)
+        bsp.split_recursive(depth=8, min_width=7, min_height=6, max_horizontal_ratio=2.2,
+                            max_vertical_ratio=2.2, seed=tcod.random.Random(seed=self.rng.getrandbits(31)))
+        self.leaves = [n for n in bsp.pre_order() if not n.children]
+        self.rng.shuffle(self.leaves)
+
+    def fit(self, leaf, attach: bool, tries: int = 6):
+        """A random shape in (or a little over) the leaf that fits the free space; with attach
+        it must touch a door target, without it must touch none (a sealed pocket)."""
+        rng = self.rng
+        free = self.free()
+        x0l, y0l, wl, hl = leaf.x, leaf.y, leaf.width, leaf.height
+        if not free[x0l:x0l + wl, y0l:y0l + hl].any():
+            return None
+        target = self.door_targets()
+        if not attach:
+            target = dilate(target | self.occupied(), 1)
+        for _ in range(tries):
+            if attach:
+                w = rng.randint(5, max(5, min(wl + 2, 15)))
+                h = rng.randint(4, max(4, min(hl + 2, 10)))
+            else:
+                w, h = rng.randint(4, 8), rng.randint(4, 6)
+            kind, m = L.random_shape(rng, w, h)
+            best = []
+            for _ in range(45):
+                x0 = rng.randint(x0l - 2, max(x0l - 2, x0l + wl - w + 2))
+                y0 = rng.randint(y0l - 2, max(y0l - 2, y0l + hl - h + 2))
+                if x0 < 1 or y0 < 1 or x0 + w >= W - 1 or y0 + h >= H - 1:
+                    continue
+                if (m & ~free[x0:x0 + w, y0:y0 + h]).any():
+                    continue
+                touch = int((m & target[x0:x0 + w, y0:y0 + h]).sum())
+                if attach and touch >= 2:
+                    best.append((touch + rng.random(), x0, y0))
+                elif not attach and touch == 0:
+                    best.append((rng.random(), x0, y0))
+            if best:
+                _, x0, y0 = max(best)
+                return kind, L.stamp(m, x0, y0)
+        return None
+
+    def filler(self) -> None:
+        used = set()
+        for _ in range(3):                          # later passes bud off rooms placed earlier
+            for i, leaf in enumerate(self.leaves):
+                if i in used:
+                    continue
+                got = self.fit(leaf, attach=True)
+                if got:
+                    room = self.add_room(got[1], "filler")
+                    room.shape = got[0]             # type: ignore[attr-defined]
+                    used.add(i)
+        self.leaves = [l for i, l in enumerate(self.leaves) if i not in used]
+
+    # ------------------------------------------------------------------ 5. hidden rooms
+    def seal(self, room: Room, name: str) -> None:
+        room.tag, room.kind, room.name = "hidden", room.kind if room.kind != "storage" else "cache", name
+        self.d.secret[room.xs, room.ys] = True
+        cells = sorted(room.cells(), key=lambda c: (abs(c[0] - room.centre[0]) + abs(c[1] - room.centre[1])))
+        x, y = cells[0]
+        self.d.tiles[x, y] = T.VENT
+        self.d.vents.append((x, y))
+
+    def hidden(self, n: int) -> None:
+        names = self.rng.sample(HIDDEN_NAMES, len(HIDDEN_NAMES))
+        made = 0
+        for leaf in self.leaves:
+            if made >= n:
+                break
+            got = self.fit(leaf, attach=False, tries=8)
+            if got:
+                room = self.add_room(got[1], "hidden")
+                room.kind = "cache"
+                self.seal(room, names[made % len(names)])
+                made += 1
+
+    # ------------------------------------------------------------------ 6. doors
     def door_spots(self, room: Room, target) -> list[tuple[int, int]]:
         t = self.d.tiles
         out = set()
@@ -193,28 +328,38 @@ class Gen:
 
     def doors(self) -> None:
         rng, d = self.rng, self.d
-        to_corridor = lambda x, y: d.tiles[x, y] == T.CORRIDOR
+        rooms = [r for r in d.rooms if r.block != "hidden"]
         connected: set[int] = set()
-        for room in d.rooms:
-            spots = self.door_spots(room, to_corridor)
+        for room in rooms:
+            spots = self.door_spots(room, self.is_corridor)
             if spots:
                 self.make_door(*rng.choice(spots), room)
                 connected.add(room.id)
                 self.parent[room.id] = -1
+        # landmarks that want more than one way in (the bridge, the cargo bays)
+        for room in rooms:
+            while room.id in connected and len(room.doors) < room.want:
+                spots = [s for s in self.door_spots(room, self.is_corridor)
+                         if all(abs(s[0] - a) + abs(s[1] - b) > 6 for a, b in room.doors)]
+                if not spots:
+                    break
+                self.make_door(*rng.choice(spots), room)
+        # side rooms connect through side rooms; never through landmarks (they may be locked)
+        via = lambda rid: rid in connected and d.rooms[rid].block == "filler"
         changed = True
         while changed:
             changed = False
-            for room in d.rooms:
+            for room in rooms:
                 if room.id in connected:
                     continue
-                spots = self.door_spots(room, lambda x, y: int(d.room_id[x, y]) in connected)
+                spots = self.door_spots(room, lambda x, y: via(int(d.room_id[x, y])))
                 if spots:
                     x, y = rng.choice(spots)
                     self.make_door(x, y, room)
                     other = None
                     for dx, dy in DIRS4:
                         rid = int(d.room_id[x + dx, y + dy])
-                        if rid in connected:
+                        if via(rid):
                             other = rid
                     if other is not None:
                         d.rooms[other].doors.append((x, y))
@@ -222,7 +367,7 @@ class Gen:
                     connected.add(room.id)
                     changed = True
         # rooms that couldn't be reached at all are filled back in
-        for room in d.rooms:
+        for room in rooms:
             if room.id not in connected:
                 for x, y in room.cells():
                     d.tiles[x, y] = T.WALL
@@ -234,18 +379,19 @@ class Gen:
             room.id not in self.parent.values()
 
     def extra_doors(self) -> None:
-        """Loops: second doors on ordinary rooms (never on special/locked ones)."""
+        """Loops: second doors on ordinary side rooms (never on landmarks or special rooms)."""
         d, rng = self.d, self.rng
         for room in d.rooms:
-            if room.kind == "void" or room.tag:
+            if room.kind == "void" or room.tag or room.block != "filler":
                 continue
             if room.area > 40 and rng.random() < 0.45:
-                spots = [s for s in self.door_spots(room, lambda x, y: d.tiles[x, y] == T.CORRIDOR)
+                spots = [s for s in self.door_spots(room, self.is_corridor)
                          if all(abs(s[0] - a) + abs(s[1] - b) > 5 for a, b in room.doors)]
                 if spots:
                     self.make_door(*rng.choice(spots), room)
             if rng.random() < 0.3:
                 ok = lambda x, y: (int(d.room_id[x, y]) >= 0 and not d.rooms[int(d.room_id[x, y])].tag
+                                   and d.rooms[int(d.room_id[x, y])].block == "filler"
                                    and int(d.room_id[x, y]) != room.id)
                 spots = self.door_spots(room, ok)
                 if spots:
@@ -269,9 +415,12 @@ class Gen:
                 c = (dx_ + dx, dy_ + dy)
                 if c in cells:
                     starts.append(c)
+        starts += [v for v in self.d.vents if v in cells]     # hidden rooms: in via the grate
         if not starts:
             return False
-        seen, q = set(starts), deque(starts)
+        # flood from ONE way in: furniture must never split a room so that its doors (or a door
+        # and its grate) end up in separate pockets
+        seen, q = set(starts[:1]), deque(starts[:1])
         while q:
             x, y = q.popleft()
             for dx, dy in DIRS4:
@@ -320,7 +469,8 @@ class Gen:
         for x, y in (cells if cells is not None else self.edge_cells(room)):
             if len(placed) >= n:
                 break
-            if self.d.tiles[x, y] == T.FLOOR and self.put(room, x, y, tile):
+            if self.d.tiles[x, y] == T.FLOOR and not self.d.item_at(x, y) \
+                    and not self.d.container_at(x, y) and self.put(room, x, y, tile):
                 placed.append((x, y))
         return placed
 
@@ -400,6 +550,23 @@ class Gen:
             self.scatter(room, T.CONSOLE, 1)
         elif k == "interlock":
             self.scatter(room, T.PIPES, 2 + n)
+        elif k == "cryo":
+            self.scatter(room, T.CRYO, 3 + n)
+            self.scatter(room, T.LOCKER, 1)
+        elif k == "cargo":
+            mids = self.middle_cells(room)
+            self.scatter(room, T.CRATE, 3 + n * 2, mids[: n * 3] + self.edge_cells(room))
+        elif k == "scrubbers":
+            self.scatter(room, T.PIPES, 2 + n)
+            self.scatter(room, T.CONSOLE, 1)
+        elif k == "airlock":
+            self.scatter(room, T.LOCKER, 1 + n)
+        elif k == "cache":
+            self.scatter(room, T.CRATE, rng.randint(1, 2))
+            self.scatter(room, T.LOCKER, rng.randint(0, 1))
+        elif k == "blister":
+            self.scatter(room, T.CONSOLE, 2)
+            self.scatter(room, T.DESK, 1, self.middle_cells(room) or None)
         elif k == "reactor":
             cx, cy = room.centre
             for dx in (-1, 0, 1):
@@ -413,6 +580,9 @@ class Gen:
         d, rng = self.d, self.rng
         for room in d.rooms:
             if room.kind == "void":
+                continue
+            if room.tag == "hidden":
+                d.lights.append(Light(*room.centre, 3, room.sector, strength=0.3, flicker=True))
                 continue
             r = int(max(4, min(9, room.area ** 0.5 + 1)))
             spots = [room.centre]
@@ -430,15 +600,16 @@ class Gen:
                 taken.append((x, y))
                 d.lights.append(Light(x, y, 6, d.sector_of(x), strength=rng.uniform(0.6, 0.85),
                                       flicker=rng.random() < 0.15))
-        cy = self.cy
-        for x in range(self.xs[0] + 4, self.xs[-1], 16):     # battery-backed emergency lamps
-            d.lights.append(Light(x, cy, 4, d.sector_of(x), strength=0.28, emergency=True))
+        for x, y in self.hubs:                              # battery-backed emergency lamps
+            d.lights.append(Light(x, y, 4, d.sector_of(x), strength=0.28, emergency=True))
 
     # ------------------------------------------------------------------ vents & ducts
     def vents(self, n: int) -> None:
         d, rng = self.d, self.rng
-        spots = []
-        open_rooms = [r for r in d.rooms if r.kind != "void" and r.lock == "none" and r.tag != "start"]
+        spots = list(d.vents)                  # hidden rooms' grates are already in
+        d.vents = []
+        open_rooms = [r for r in d.rooms if r.kind != "void" and r.lock == "none"
+                      and r.tag not in ("start", "hidden")]
         rng.shuffle(open_rooms)
         for room in open_rooms[: n - 4]:
             cells = [c for c in self.edge_cells(room) if d.tiles[c] == T.FLOOR]
@@ -512,31 +683,29 @@ class Gen:
         placed = self.scatter(room, tile, 1)
         return placed[0] if placed else None
 
-    def lift(self, xc: int, top: bool, dest: str, needs: str | None) -> tuple[int, int]:
-        col = np.nonzero(self.d.tiles[xc] == T.CORRIDOR)[0]
-        y = int(col.min()) if top else int(col.max())
-        for x in (xc, xc + 1):
-            self.d.tiles[x, y] = T.LIFT
-            self.d.lifts[(x, y)] = {"to": dest, "needs": needs}
-        return xc, y + (1 if top else -1)          # where you step out
-
     # ------------------------------------------------------------------ choosing rooms
     def pick_room(self, *, tag: str, kind: str, name: str, lock: str = "none", min_area: int = 16,
                   far_from=None, near=None, sector=None) -> Room:
-        cands = [r for r in self.d.rooms if not r.tag and r.kind == "void" + "x"] or \
-            [r for r in self.d.rooms if not r.tag and r.kind != "void" and self.is_leaf(r)
-             and r.area >= min_area and getattr(r, "block", "") not in ("nose", "aft")]
+        cands = [r for r in self.d.rooms if not r.tag and r.kind != "void" and self.is_leaf(r)
+                 and r.area >= min_area and r.block == "filler"]
         if sector is not None:
             cands = [r for r in cands if r.sector == sector] or cands
         if not cands:   # very unlikely: fall back to any untagged single-door room
-            cands = [r for r in self.d.rooms if not r.tag and r.kind != "void" and len(r.doors) == 1]
+            cands = [r for r in self.d.rooms if not r.tag and r.kind != "void" and len(r.doors) == 1
+                     and r.block == "filler"]
         if far_from is not None:
             cands.sort(key=lambda r: -abs(r.centre[0] - far_from[0]))
             cands = cands[: max(1, len(cands) // 3)]
         if near is not None:
             cands.sort(key=lambda r: abs(r.centre[0] - near[0]) + abs(r.centre[1] - near[1]))
             cands = cands[:3]
-        room = self.rng.choice(cands)
+        return self.assign(self.rng.choice(cands), tag=tag, kind=kind, name=name, lock=lock)
+
+    def assign(self, room: Room, *, tag: str, kind: str, name: str, lock: str = "none") -> Room | None:
+        """Give a room its role in the objective chain. A locked room must be a dead end (one
+        door, nothing behind it), or None comes back and the deck is rolled again."""
+        if room is None or room.kind == "void" or (lock != "none" and not self.is_leaf(room)):
+            return None
         room.tag, room.kind, room.name, room.lock = tag, kind, name, lock
         if lock != "none":
             for pos in room.doors:
@@ -552,6 +721,10 @@ class Gen:
         count: dict[str, int] = {}
         for room in self.d.rooms:
             if room.tag or room.kind == "void":
+                continue
+            if room.block != "filler":
+                for pos in room.doors:
+                    self.d.doors[pos].label = room.name
                 continue
             kind, name, _ = self.rng.choices(kinds, weights=[k[2] for k in kinds])[0]
             if kind == "lav" and room.area > 40:
@@ -585,7 +758,7 @@ class Gen:
 
     def loot(self, n: int) -> None:
         table = LOOT[self.d.letter]
-        rooms = [r for r in self.d.rooms if r.kind != "void" and r.tag not in ("start",)]
+        rooms = [r for r in self.d.rooms if r.kind != "void" and r.tag not in ("start", "hidden")]
         for _ in range(n):
             kind = self.rng.choices([k for k, _ in table], weights=[w for _, w in table])[0]
             self.place_item(self.rng.choice(rooms), kind)
@@ -614,7 +787,7 @@ class Gen:
         d, rng = self.d, self.rng
         corridor = [tuple(map(int, c)) for c in np.argwhere(d.tiles == T.CORRIDOR)]
         open_floor = corridor + [c for r in d.rooms if r.lock == "none" and r.kind != "void"
-                                 and r.tag != "start" for c in r.cells() if d.tiles[c] == T.FLOOR]
+                                 and r.tag not in ("start", "hidden") for c in r.cells() if d.tiles[c] == T.FLOOR]
         for i in range(n):
             for _ in range(50):
                 x, y = rng.choice(corridor)
@@ -636,13 +809,13 @@ class Gen:
         cost = self.d.floor_cost(crouch_cost=3)
         for door in self.d.doors.values():
             cost[door.x, door.y] = 0 if door.lock != "none" else 1
-        start = (self.xs[0], self.cy)
+        start = self.hubs[0]
         dist = tcod.path.maxarray((W, H), np.int32)
         dist[start] = 0
         tcod.path.dijkstra2d(dist, cost, 2, 3, out=dist)
         unreach = (dist == np.iinfo(np.int32).max) & (cost > 0)
         for room in self.d.rooms:
-            if room.lock != "none":
+            if room.lock != "none" or room.tag == "hidden":
                 for x, y in room.cells():
                     unreach[x, y] = False
         return not unreach.any()
@@ -677,14 +850,21 @@ def code4(rng: random.Random) -> str:
 DRONES = {"Survivor": (1, 1, 2), "Hardened": (2, 2, 3), "Nightmare": (3, 3, 4)}
 
 
-def base_deck(letter: str, rng: random.Random, whole: set[str]) -> Gen:
+def base_deck(letter: str, rng: random.Random) -> Gen | None:
+    """Skeleton, side rooms, hidden rooms, doors. None if a landmark didn't survive (the caller
+    rolls again)."""
     deck = Deck(letter, DECKS[letter], W, H)
     deck.seed = rng.getrandbits(31)
     g = Gen(deck, rng)
     g.hull()
-    g.corridors()
-    g.rooms(whole)
+    g.solids()
+    g.skeleton()
+    g.leaves_bsp()
+    g.filler()
+    g.hidden(g.bp["hidden"])
     g.doors()
+    if len(g.landmarks) != len(g.bp["rooms"]) or any(r.kind == "void" for r in g.landmarks.values()):
+        return None
     return g
 
 
@@ -713,30 +893,46 @@ def finish(g: Gen, n_drones: int, avoid=None, vents: int = 14) -> None:
                     t[x, y] = T.WINDOW
 
 
+def stock_hidden(g: Gen, crew: dict, role: str) -> None:
+    """Sealed compartments: someone hid here, or stashed something. Worth the crawl."""
+    rng = g.rng
+    for room in g.d.rooms:
+        if room.tag != "hidden" or room.kind == "void":
+            continue
+        stash = rng.sample(["medkit", "battery", "emp", "fuel", "flare", "noisemaker"], 2)
+        if rng.random() < 0.5:
+            g.place_body(room, [(k, 1) for k in stash],
+                         note=lore.body_note(rng, crew, role, rng.choice(lore.HIDEOUT_NOTES)),
+                         name="body of a stowaway" if room.kind == "cache" else "body of a researcher")
+        else:
+            for k in stash:
+                g.place_item(room, k, 2 if k in ("flare", "battery") else 1)
+            g.place_item(room, "medkit")
+
+
 # ---------------------------------------------------------------------- the three decks
 
 def plan_b(rng, crew, diff, codes) -> tuple[Deck, dict]:
-    """Research deck: where you wake up. Splicer + tracker, amber card, red card (security),
-    the cold store (keypad), and the tripped breaker for the cargo lift down to C."""
+    """Research deck: where you wake up. Splicer + tracker, amber card, red card (security, in
+    the old armory), the cold store (keypad, starboard vestibule) and the tripped breaker for
+    the cargo lift down to C (port vestibule)."""
     while True:
-        g = base_deck("B", rng, set())
-        d = g.d
+        g = base_deck("B", rng)
+        if g is None:
+            continue
+        d, lm = g.d, g.landmarks
         start = g.pick_room(tag="start", kind="observation", name="Quarantine Observation",
                             lock="lockdown", min_area=20, sector=1)
         manager = g.pick_room(tag="manager", kind="office", name="Lab Director's Office", min_area=16,
                               far_from=start.centre)
-        security = g.pick_room(tag="security", kind="security", name="Security Office", lock="amber",
-                               min_area=20)
-        cold = g.pick_room(tag="cold", kind="storage", name="Cold Storage", lock="keypad", min_area=14)
-        breaker = g.pick_room(tag="breaker", kind="server", name="Breaker Room", lock="lockdown",
-                              min_area=14, sector=2)
-        if g.check():
+        security = g.assign(lm["armory"], tag="security", kind="security", name="Security Office",
+                            lock="amber")
+        cold = g.assign(lm["vest2"], tag="cold", kind="storage", name="Cold Storage", lock="keypad")
+        breaker = g.assign(lm["vest1"], tag="breaker", kind="server", name="Breaker Room", lock="lockdown")
+        if all((security, cold, breaker)) and g.check():
             break
     for pos in cold.doors:
         d.doors[pos].code = codes["cold"]
-    fore = g.lift(g.xs[1], True, "A", None)
-    aft = g.lift(g.xs[-1], False, "C", "lift")
-    d.arrive = {"A": fore, "C": aft}
     finish(g, DRONES[diff][1], avoid=start.centre)
     d.budget = 4
     d.systems.append(System("lift", "Cargo Lift", 2, False, "Powers the cargo lift down to Engineering."))
@@ -788,32 +984,30 @@ def plan_b(rng, crew, diff, codes) -> tuple[Deck, dict]:
                      note=lore.body_note(rng, crew, rng.choice(["scientist1", "scientist2", "tech2"]),
                                          lore.ambient(rng, crew, room.name, 1)[0][1]),
                      name="body of a researcher")
+    stock_hidden(g, crew, "scientist2")
     start_cell = next(c for c in g.free_floor(start) if not d.container_at(*c))
     return d, {"start": start_cell, "start_room": start.id}
 
 
 def plan_a(rng, crew, diff, codes) -> Deck:
-    """Command deck: bridge in the nose, captain's quarters (red), armory (keypad), medbay."""
+    """Command deck: bridge in the nose, captain's quarters (red), armory (keypad), medlab,
+    comms room."""
     while True:
-        g = base_deck("A", rng, {"nose"})
-        d = g.d
-        bridge = next((r for r in d.rooms if getattr(r, "block", "") == "nose" and r.kind != "void"), None)
-        if bridge is None:
+        g = base_deck("A", rng)
+        if g is None:
             continue
-        bridge.tag, bridge.kind, bridge.name = "bridge", "bridge", "Bridge"
-        for pos in bridge.doors:
-            d.doors[pos].label = "Bridge"
+        d, lm = g.d, g.landmarks
+        bridge = g.assign(lm["bridge"], tag="bridge", kind="bridge", name="Bridge")
         captain = g.pick_room(tag="captain", kind="captain", name="Captain's Quarters", lock="red",
                               min_area=16)
         armory = g.pick_room(tag="armory", kind="armory", name="Armory", lock="keypad", min_area=12)
-        medbay = g.pick_room(tag="medbay", kind="medbay", name="Medbay", min_area=24)
-        comms = g.pick_room(tag="comms", kind="comms", name="Comms Room", min_area=14)
-        if g.check():
+        medbay = g.assign(lm["medlab"], tag="medbay", kind="medbay", name="Medlab")
+        comms = g.assign(lm["comms"], tag="comms", kind="comms", name="Comms Room")
+        if all((bridge, medbay, comms)) and g.check():
             break
     for pos in armory.doors:
         d.doors[pos].code = codes["armory"]
-    fore = g.lift(g.xs[1], True, "B", None)
-    d.arrive = {"B": fore}
+    fore = d.arrive["B"]
     finish(g, DRONES[diff][0])
     g.terminal(captain, "CAPTAIN'S TERMINAL", lore.captain_logs(rng, crew, codes["override"]), locked=True)
     g.place_item(captain, "medkit")
@@ -825,8 +1019,8 @@ def plan_a(rng, crew, diff, codes) -> Deck:
     g.terminal(bridge, "BRIDGE TERMINAL", lore.bridge_logs(rng, crew),
                commands=[("Download deck schematic", "schematic", "A"),
                          ("Release lockdown doors (Deck A)", "release", "A")])
-    for f, sec in ((T.SAVE, 0), (T.SAVE, 2), (T.JUNCTION, 1)):
-        spot = g.wall_fixture(f, sector=sec, near=fore if sec == 0 else None)
+    for f, sec in ((T.SAVE, 0), (T.SAVE, 1), (T.JUNCTION, 1)):
+        spot = g.wall_fixture(f, sector=sec, near=fore if f == T.SAVE and sec == 1 else None)
         if spot:
             d.features[spot] = {"kind": "save" if f == T.SAVE else "junction"}
     for room in d.rooms:
@@ -837,37 +1031,31 @@ def plan_a(rng, crew, diff, codes) -> Deck:
                      note=lore.body_note(rng, crew, rng.choice(["cook", "comms", "medic"]),
                                          lore.ambient(rng, crew, room.name, 1)[0][1]),
                      name="body of a crewman")
+    stock_hidden(g, crew, "cook")
     return d
 
 
 def plan_c(rng, crew, diff, codes) -> Deck:
-    """Engineering: reactor core (big room), reactor control (red), three interlocks, the parts
-    cage with the fuse (lockdown), the shuttle bay in the aft block."""
+    """Engineering: reactor core, reactor relay control (red), three interlocks (Gamma is in
+    coolant tank A), the parts cage with the fuse (lockdown), the shuttle bay aft."""
     while True:
-        g = base_deck("C", rng, {"aft", "top1"})
-        d = g.d
-        bay = next((r for r in d.rooms if getattr(r, "block", "") == "aft" and r.kind != "void"), None)
-        core = next((r for r in d.rooms if getattr(r, "block", "") == "top1" and r.kind != "void"), None)
-        if bay is None or core is None:
+        g = base_deck("C", rng)
+        if g is None:
             continue
-        bay.tag, bay.kind, bay.name = "bay", "bay", "Shuttle Bay"
-        core.tag, core.kind, core.name = "core", "reactor", "Reactor Core"
-        for room in (bay, core):
-            for pos in room.doors:
-                d.doors[pos].label = room.name
-        control = g.pick_room(tag="control", kind="server", name="Reactor Control", lock="red",
-                              min_area=14, near=core.centre)
+        d, lm = g.d, g.landmarks
+        bay = g.assign(lm["bay"], tag="bay", kind="bay", name="Shuttle Bay")
+        core = g.assign(lm["reactor"], tag="core", kind="reactor", name="Reactor Core")
+        control = g.assign(lm["relay"], tag="control", kind="server", name="Reactor Control", lock="red")
+        i3 = g.assign(lm["coolant_a"], tag="il3", kind="interlock", name="Interlock Gamma", lock="amber")
         i1 = g.pick_room(tag="il1", kind="interlock", name="Interlock Alpha", min_area=10, sector=0)
         i2 = g.pick_room(tag="il2", kind="interlock", name="Interlock Beta", lock="keypad", min_area=10, sector=1)
-        i3 = g.pick_room(tag="il3", kind="interlock", name="Interlock Gamma", lock="amber", min_area=10, sector=2)
         cage = g.pick_room(tag="cage", kind="storage", name="Parts Cage", lock="lockdown", min_area=10)
         eng = g.pick_room(tag="engineer", kind="office", name="Chief Engineer's Office", min_area=12)
-        if g.check():
+        if all((bay, core, control, i3)) and g.check():
             break
     for pos in i2.doors:
         d.doors[pos].code = codes["interlock"]
-    aft = g.lift(g.xs[-1], False, "B", None)
-    d.arrive = {"B": aft}
+    aft = d.arrive["B"]
     finish(g, DRONES[diff][2])
     d.systems.append(System("clamps", "Launch Clamps", 2, False, "Powers the shuttle's launch clamps."))
     rc = g.room_fixture(control, T.REACTOR_CONSOLE)
@@ -876,7 +1064,7 @@ def plan_c(rng, crew, diff, codes) -> Deck:
         spot = g.room_fixture(room, T.INTERLOCK)
         d.features[spot] = {"kind": "interlock", "id": i, "open": False}
     # the shuttle: airlock on the aft-most wall of the bay, clamp panel beside it
-    cells = sorted(bay.cells(), key=lambda c: (-c[0], abs(c[1] - g.cy)))
+    cells = sorted(bay.cells(), key=lambda c: (-c[0], abs(c[1] - (bay.y0 + bay.y1) // 2)))
     sx, sy = next(c for c in cells if g.put(bay, c[0], c[1], T.SHUTTLE))
     d.features[(sx, sy)] = {"kind": "shuttle"}
     clamp = g.room_fixture(bay, T.CLAMP_PANEL)
@@ -892,7 +1080,7 @@ def plan_c(rng, crew, diff, codes) -> Deck:
                                      "Beta's keypad code is in my terminal."),
                  name=f"body of {crew['engineer']}")
     for f, sec in ((T.SAVE, 2), (T.SAVE, 0), (T.JUNCTION, 1)):
-        spot = g.wall_fixture(f, sector=sec, near=aft if sec == 2 else None)
+        spot = g.wall_fixture(f, sector=sec, near=aft if sec == 1 else None)
         if spot:
             d.features[spot] = {"kind": "save" if f == T.SAVE else "junction"}
     for room in rng.sample([r for r in d.rooms if r.kind != "void" and not r.tag], 3):
@@ -901,6 +1089,14 @@ def plan_c(rng, crew, diff, codes) -> Deck:
                      name="body of an engineer")
     for room in rng.sample([r for r in d.rooms if r.kind != "void" and not r.tag], 2):
         g.resin(room.centre, 4)
+    # the science blister: someone's private observatory, reachable only through the ducts
+    blister = lm.get("blister")
+    if blister is not None:
+        g.terminal(blister, "BLISTER TERMINAL", [("Observation log", (
+            "Specimen behaviour: it does not hunt the crew so much as herd them. It learned the "
+            "duct network in under a day. I have sealed this blister's hatch and told no one. "
+            "Retrieval of the organism comes first. The crew have been told nothing."))])
+    stock_hidden(g, crew, "tech2")
     return d
 
 

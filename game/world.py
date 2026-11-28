@@ -114,6 +114,9 @@ class Deck:
         self.explored = np.zeros((w, h), bool)
         self.room_id = np.full((w, h), -1, np.int16)
         self.duct = np.zeros((w, h), bool)          # the crawlspace network above the deck
+        self.area_id = np.full((w, h), -1, np.int16)   # named corridor spaces (junction hubs)
+        self.area_names: list[str] = []
+        self.secret = np.zeros((w, h), bool)        # hidden rooms: left off the schematic
         self.rooms: list[Room] = []
         self.doors: dict[tuple[int, int], Door] = {}
         self.vents: list[tuple[int, int]] = []
@@ -148,6 +151,12 @@ class Deck:
 
     def __setstate__(self, state):
         self.__dict__.update(state)
+        w, h = self.w, self.h                       # saves from before named areas / hidden rooms
+        if "area_id" not in state:
+            self.area_id = np.full((w, h), -1, np.int16)
+            self.area_names = []
+        if "secret" not in state:
+            self.secret = np.zeros((w, h), bool)
         self._caches()
 
     def dirty(self) -> None:
@@ -169,6 +178,9 @@ class Deck:
         rid = int(self.room_id[x, y]) if self.in_bounds(x, y) else -1
         if rid >= 0:
             return self.rooms[rid].name
+        aid = int(self.area_id[x, y]) if self.in_bounds(x, y) else -1
+        if aid >= 0:
+            return self.area_names[aid]
         return f"{self.sectors[self.sector_of(x)][0]} corridor" if self.sectors else "corridor"
 
     def system(self, key: str) -> System | None:

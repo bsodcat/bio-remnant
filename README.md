@@ -34,9 +34,17 @@ Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT`.
 
 ## Features
 
-- **Procedural ship**: three decks (Command, Research, Engineering). Each is a tapered hull with a
-  corridor spine, BSP-cut rooms, vents and ducts, windows, lights, and furniture for each room
-  type. Keys are always placed where you can reach them without the lock they open.
+- **Procedural ship on a fixed frame**: three decks (Command, Research, Engineering) laid out like
+  a deep-space towing vehicle's deck plans. They share a stepped nose, refinery tankage, the
+  landing claw chamber and the hyperdrive space aft. Each deck has its own octagonal junction hubs,
+  45-degree corridors and landmark rooms: the bridge, medlab, hypersleep, air scrubbers, cargo
+  bays and the reactor with its coolant tanks. Around that frame, every run grows different side
+  rooms in BSP leaves, all uniquely shaped: octagons, pods, L, T, U and cross shapes, and
+  pillared halls. Vents and ducts, windows, lights and furniture depend on the room type. Keys
+  are always placed where you can reach them without the lock they open.
+- **Hidden rooms**: every deck has sealed compartments with no door. Only a vent grate leads
+  in, and they're missing from the deck schematic. Stowaways' stashes are inside, and so is a
+  science blister on Engineering that someone wanted kept quiet.
 - **The Remnant**: roams, investigates sounds, hunts on sight, searches lockers, crawls through
   the ducts (a two-layer pathfinding graph), flees from fire, and follows you between decks.
   A "director" keeps it from ever staying away too long.
@@ -71,7 +79,7 @@ Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT`.
 | `tcod.render.SDLConsoleRender` / `SDLTilesetAtlas`, `Context.sdl_renderer`: render targets, `Renderer.geometry` meshes, blend modes (CRT shader, title-ship sprite) | `game/present.py` |
 | `tcod.tileset.load_truetype_font` / `load_bdf` / `load_tilesheet`, per-glyph `get_tile`/`set_tile`, `procedural_block_elements`, `Context.change_tileset` (live font switching) | `game/fonts.py`, `game/ui/title.py` |
 | `Console(order="F")`, `console.rgb` numpy drawing, `draw_frame(decoration=)`, `blit` (screen shake) | `game/render.py`, `game/ui/base.py`, `main.py` |
-| `tcod.bsp.BSP.split_recursive` + `tcod.random.Random` | `game/shipgen.py` |
+| `tcod.bsp.BSP.split_recursive` + `tcod.random.Random`: leaves for the shaped side rooms | `game/shipgen.py` |
 | `tcod.map.compute_fov` (symmetric shadowcast): player sight, lamp light, flares, flamer cone | `game/engine.py`, `game/world.py` |
 | `tcod.path.CustomGraph` 3D (deck + ducts) + `Pathfinder` | `game/world.py` (`alien_graph`) |
 | `tcod.path.path2d`: auto-walk, drones | `game/world.py`, `game/ui/game.py` |

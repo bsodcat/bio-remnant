@@ -50,6 +50,17 @@ class Message:
         return self.text if self.count == 1 else f"{self.text} (x{self.count})"
 
 
+
+def dilate_secret(secret: np.ndarray) -> np.ndarray:
+    """Hidden rooms plus their walls, so the schematic doesn't even show their outline."""
+    out = secret.copy()
+    out[1:] |= secret[:-1]
+    out[:-1] |= secret[1:]
+    grown = out.copy()
+    grown[:, 1:] |= out[:, :-1]
+    grown[:, :-1] |= out[:, 1:]
+    return grown
+
 class Engine:
     def __init__(self, seed: int, difficulty: str = "Hardened"):
         self.seed, self.difficulty = seed, difficulty
@@ -886,7 +897,8 @@ class Engine:
             d.dirty()
             return f"{n} lockdown door(s) released on Deck {d.letter}." if n else "No doors under lockdown."
         if action == "schematic":
-            d.explored |= T.WALKABLE[d.tiles] | (d.tiles == T.DOOR_CLOSED) | ~T.WALKABLE[d.tiles] & (d.tiles != T.VOID)
+            mapped = T.WALKABLE[d.tiles] | (d.tiles == T.DOOR_CLOSED) | ~T.WALKABLE[d.tiles] & (d.tiles != T.VOID)
+            d.explored |= mapped & ~dilate_secret(d.secret)      # hidden rooms aren't on it
             return f"Deck {d.letter} schematic downloaded to your map (M)."
         return "Nothing happens."
 

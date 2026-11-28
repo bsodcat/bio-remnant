@@ -84,6 +84,10 @@ PIPES = _tile("pipework", "╬", (110, 100, 90), (24, 20, 18), False, True)
 CONSOLE = _tile("control console", "▤", (120, 200, 255), (10, 22, 34), False, True,
                 desc="Banks of control readouts, mostly dead.")
 GURNEY = _tile("gurney", "═", (180, 180, 190), (24, 24, 28), False, True, cover=True)
+TANKAGE = _tile("tankage", "▦", (40, 92, 90), (8, 24, 24), False, False,
+                desc="Refinery tankage: a wall of riveted tanks, ticking as they cool.")
+MACHINERY = _tile("heavy machinery", "▓", (52, 70, 76), (12, 18, 22), False, False,
+                  desc="Heavy machinery space. Massive, sealed, and not meant for people.")
 
 N = len(_TABLE)
 WALKABLE = np.array([t["walk"] for t in _TABLE], bool)
@@ -106,6 +110,8 @@ for _t in (DESK, CRATE, BUNK, TABLE, PLANT, TERMINAL, CONSOLE, GURNEY, CRYO, TAN
     SOUND_COST[_t] = 1          # furniture doesn't stop sound
 SOUND_COST[DOOR_CLOSED] = 4     # a closed door muffles it a lot
 SOUND_COST[WALL] = 9            # bulkheads carry a dull thud a little way
+SOUND_COST[TANKAGE] = 9
+SOUND_COST[MACHINERY] = 9
 SOUND_COST[HULL] = 0
 SOUND_COST[VOID] = 0
 

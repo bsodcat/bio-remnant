@@ -179,6 +179,16 @@ def ambient(rng: random.Random, c: dict[str, str], room: str, k: int) -> list[tu
     return out
 
 
+HIDEOUT_NOTES = [
+    "Nobody checks the crawlspaces. I've got water, a light, and the grate wedged shut. "
+    "It can't smell me up here. I hope.",
+    "Day four in the void. I hear it in the ducts at night, passing. It never stops at my grate. Yet.",
+    "Moved the good supplies up here before the lockdown. If you found this, you crawled too. Take it.",
+    "Company manifest says this compartment doesn't exist. Good. Neither do I, as far as they know.",
+    "I keep the light off. The thing sees the glow through the grate slats. Learned that the hard way.",
+]
+
+
 def body_note(rng, c, role: str, text: str) -> tuple[str, str]:
     return (f"{c[role]} - personal datapad", text)
 
