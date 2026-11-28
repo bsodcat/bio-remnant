@@ -39,7 +39,7 @@ python main.py
 
 Tests (headless, ~20 s): `python -m unittest discover -s tests`
 
-Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT`.
+Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT` on Windows and `~/.bio-remnant` on Mac and Linux.
 
 The screenshots and GIFs are rendered headless from the real game screens (no window, no sound):
 `python tools/screenshots.py`, `tools/explore_gif.py`, `tools/chase_gif.py` and

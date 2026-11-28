@@ -1,0 +1,46 @@
+name: Build Mac and Linux
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04,   name: linux-x64 }
+          - { os: macos-15,       name: mac-apple-silicon }
+          - { os: macos-15-intel, name: mac-intel }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python -m unittest discover -s tests
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+
+      - name: Build Linux
+        if: runner.os == 'Linux'
+        run: |
+          pyinstaller --noconfirm --onefile --name bio-remnant \
+            --add-data fonts:fonts --add-data audio:audio main.py
+          tar -czf bio-remnant-${{ matrix.name }}.tar.gz -C dist bio-remnant
+
+      - name: Build Mac
+        if: runner.os == 'macOS'
+        run: |
+          pyinstaller --noconfirm --windowed --name bio-remnant \
+            --icon docs/favicon.ico \
+            --add-data fonts:fonts --add-data audio:audio main.py
+          ditto -c -k --keepParent dist/bio-remnant.app bio-remnant-${{ matrix.name }}.zip
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.name }}
+          path: bio-remnant-${{ matrix.name }}.*

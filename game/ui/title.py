@@ -126,7 +126,7 @@ A survival-horror stealth roguelike. You are the last living crew member of the 
 Made by {{k|bsodcat}} with {{i|python-tcod}}. Every piece of music and every sound effect is synthesised from scratch - no samples. The game is still growing: new lore, rooms and systems arrive with each release.
 
 {{h|QUESTIONS, COMMENTS, BUG REPORTS}}
-I'd love to hear from you about anything in the game: what scared you, what broke, what you wish it did. Leave a comment on the {{p|itch.io page}}, or open an issue on {{p|GitHub}}. For a bug, please say what you were doing and attach {{i|crash.log}} if there is one (it's in {{i|%APPDATA%\\BIO-REMNANT}}).
+I'd love to hear from you about anything in the game: what scared you, what broke, what you wish it did. Leave a comment on the {{p|itch.io page}}, or open an issue on {{p|GitHub}}. For a bug, please say what you were doing and attach {{i|crash.log}} if there is one (it's in {{i|%APPDATA%\\BIO-REMNANT}} on Windows, {{i|~/.bio-remnant}} on Mac and Linux).
 
   {{k|itch.io}}   {ITCH_URL}
   {{k|GitHub}}    {GITHUB_URL}
