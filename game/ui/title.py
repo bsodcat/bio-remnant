@@ -292,6 +292,7 @@ class OptionsScreen(State):
                 Row("Start maximised", "maximized", right=onoff(s.maximized)),
                 Row("Light flicker & CRT effects", "flicker", right=onoff(s.flicker)),
                 Row("Screen shake", "screen_shake", right=onoff(s.screen_shake)),
+                Row("Self-destruct flashing", "alarm_flash", right=onoff(s.alarm_flash)),
                 Row("Map tooltips", "tooltips", right=onoff(s.tooltips)),
                 Row("Auto-walk stops on danger", "autowalk_stop", right=onoff(s.autowalk_stop)),
                 Row("Back", "back")]

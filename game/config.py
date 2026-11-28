@@ -40,6 +40,7 @@ class Settings:
     sfx_volume: int = 80            # percent
     crt: bool = False               # CRT-Royale-style shader (scanlines, mask, bloom, curve)
     screen_shake: bool = True
+    alarm_flash: bool = True        # self-destruct klaxon: pulsing red wash, blinking timer and @
     tooltips: bool = True           # describe what's under the mouse
     autowalk_stop: bool = True      # stop auto-walking when something is seen or heard
     difficulty: str = DIFFICULTIES[1]

@@ -77,8 +77,9 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None) -> None
     k = np.clip(0.3 + light * 1.35, 0.3, 1.6)[..., None]
     lit_fg = np.clip(fg * k + 30 * light[..., None], 0, 255)
     lit_bg = np.clip(bg * k, 0, 255)
-    if engine.flags["armed_at"] is not None:                # klaxon red wash
-        pulse = 0.5 + 0.5 * math.sin(t * 5.0)
+    alarm_flash = getattr(settings, "alarm_flash", True)
+    if engine.flags["armed_at"] is not None:                # klaxon red wash (steady if flashing is off)
+        pulse = 0.5 + 0.5 * math.sin(t * 5.0) if alarm_flash else 0.4
         lit_bg = np.clip(lit_bg + np.array(C.ALARM, np.float32) * (0.05 + 0.12 * pulse), 0, 255)
     mem_fg = fg * 0.18 + np.array(C.MEMORY, np.float32) * 0.9
     mem_bg = bg * 0.12
@@ -157,7 +158,7 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None) -> None
         put(console, engine, p.x, p.y, "▥", (140, 255, 170), (10, 40, 20))
     else:
         col = C.PLAYER if not p.in_vent else (190, 160, 255)
-        if engine.flags["armed_at"] is not None and int(t * 4) % 2:
+        if engine.flags["armed_at"] is not None and alarm_flash and int(t * 4) % 2:
             col = (255, 220, 220)
         put(console, engine, p.x, p.y, "@", col)
 
@@ -204,7 +205,7 @@ def draw_ripples(console, engine, t: float) -> None:
 
 # ---------------------------------------------------------------------- top bar & log
 
-def draw_topbar(console, engine, t: float) -> None:
+def draw_topbar(console, engine, t: float, alarm_flash: bool = True) -> None:
     console.draw_rect(0, 0, SCREEN_W, 1, ord(" "), bg=(12, 20, 22))
     d, p = engine.deck, engine.player
     left = f" BIO-REMNANT │ DECK {d.letter} · {d.name.upper()} │ {d.place_name(p.x, p.y)}"
@@ -213,7 +214,7 @@ def draw_topbar(console, engine, t: float) -> None:
     left_t = engine.countdown_left()
     if left_t is not None:
         s = left_t // 10
-        flash = int(t * 3) % 2 == 0
+        flash = int(t * 3) % 2 == 0 or not alarm_flash   # steady white-on-red when off
         right = f" ☢ DETONATION {s // 60:02d}:{s % 60:02d} ☢ │ " + right
         console.print(SCREEN_W - len(right), 0, right, fg=(255, 255, 255) if flash else C.ALARM,
                       bg=(90, 0, 0) if flash else (30, 0, 0))
@@ -255,7 +256,7 @@ def meter(console, x: int, y: int, n: int, frac: float, on, off=(40, 40, 40)) ->
         console.print(x + i, y, "■" if i < lit else "·", fg=on if i < lit else off)
 
 
-def draw_hud(console, engine, t: float, hot_slot: int | None = None) -> dict:
+def draw_hud(console, engine, t: float, hot_slot: int | None = None, alarm_flash: bool = True) -> dict:
     """Returns clickable regions: {"slot<n>": (x, y, w, h), ...}."""
     p = engine.player
     x, w = HUD_X, HUD_W
@@ -340,7 +341,7 @@ def draw_hud(console, engine, t: float, hot_slot: int | None = None) -> dict:
     if left is not None:
         s = left // 10
         console.print(ix, SCREEN_H - 2, f"☢ DETONATION  {s // 60:02d}:{s % 60:02d}",
-                      fg=C.ALARM if int(t * 3) % 2 else C.WHITE)
+                      fg=C.ALARM if alarm_flash and int(t * 3) % 2 else C.WHITE)
     return regions
 
 

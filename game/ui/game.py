@@ -297,9 +297,10 @@ class GameScreen(State):
         e, t = self.engine, self.app.t
         console.clear()
         R.draw_map(console, e, t, self.app.settings, self.hover, self.walk or self.preview)
-        R.draw_topbar(console, e, t)
+        flash = self.app.settings.alarm_flash
+        R.draw_topbar(console, e, t, flash)
         self.log_scroll = R.draw_log(console, e, self.log_scroll)
-        self.regions = R.draw_hud(console, e, t, self.hot_slot)
+        self.regions = R.draw_hud(console, e, t, self.hot_slot, flash)
         if self.hover and self.app.settings.tooltips and not self.walk:
             lines = e.describe(*self.hover)
             if lines and lines != ["unexplored"]:
