@@ -340,6 +340,10 @@ class UITests(unittest.TestCase):
         # move about with keys and mouse
         self.send(ev_key(K.RIGHT), ev_key(K.C), ev_key(K.F), ev_key(K.E), ev_move(60, 20), ev_click(60, 20))
         self.frame(30)
+        for _ in range(3):                    # E may have opened whatever is beside the start
+            if isinstance(self.app.top, G.GameScreen):
+                break
+            self.send(ev_key(K.ESCAPE))
         self.send(ev_click(62, 21, tcod.event.MouseButton.RIGHT))
         self.assertIsInstance(self.app.top, G.ContextMenu)
         self.send(ev_key(K.ESCAPE))

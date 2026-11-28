@@ -88,6 +88,22 @@ TANKAGE = _tile("tankage", "▦", (40, 92, 90), (8, 24, 24), False, False,
                 desc="Refinery tankage: a wall of riveted tanks, ticking as they cool.")
 MACHINERY = _tile("heavy machinery", "▓", (52, 70, 76), (12, 18, 22), False, False,
                   desc="Heavy machinery space. Massive, sealed, and not meant for people.")
+VENDING = _tile("vending machine", "▮", (90, 220, 230), (14, 30, 36), False, True, interact=True,
+                desc="Press E to eat something: it heals a little, but the machine is loud.")
+# the shuttle bay's docking area and the shuttle itself (shipgen.Gen.build_shuttle)
+DOCK_PAD = _tile("docking pad", "▫", (150, 130, 50), (22, 20, 10), True, True,
+                 desc="Painted docking markings around the launch clamps.")
+BAY_DOOR = _tile("bay doors", "▨", (230, 160, 40), (40, 26, 6), False, False,
+                 desc="The bay's space doors. They open when the shuttle launches.")
+_HULL_FG, _PAD_BG = (205, 210, 220), (22, 20, 10)
+SHUTTLE_HULL = _tile("shuttle hull", "█", _HULL_FG, (70, 72, 80), False, False,
+                     desc="The hull of the escape shuttle NARROW MERCY.")
+SHUTTLE_TOP = _tile("shuttle hull", "▄", _HULL_FG, _PAD_BG, False, False,
+                    desc="The hull of the escape shuttle NARROW MERCY.")
+SHUTTLE_LOW = _tile("shuttle hull", "▀", _HULL_FG, _PAD_BG, False, False,
+                    desc="The hull of the escape shuttle NARROW MERCY.")
+SHUTTLE_GLASS = _tile("cockpit glass", "▒", (120, 190, 240), (20, 34, 56), False, False,
+                      desc="The shuttle's cockpit canopy.")
 
 N = len(_TABLE)
 WALKABLE = np.array([t["walk"] for t in _TABLE], bool)
@@ -106,12 +122,14 @@ SOUND_COST = np.ones(N, np.int32) * 0
 SOUND_COST[WALKABLE] = 1
 for _t in (DESK, CRATE, BUNK, TABLE, PLANT, TERMINAL, CONSOLE, GURNEY, CRYO, TANK, PIPES,
            JUNCTION, CONDUIT, SAVE, MEDSTATION, INTERLOCK, REACTOR, REACTOR_CONSOLE, CLAMP_PANEL,
-           LOCKER, WINDOW):
+           LOCKER, WINDOW, VENDING):
     SOUND_COST[_t] = 1          # furniture doesn't stop sound
 SOUND_COST[DOOR_CLOSED] = 4     # a closed door muffles it a lot
 SOUND_COST[WALL] = 9            # bulkheads carry a dull thud a little way
 SOUND_COST[TANKAGE] = 9
 SOUND_COST[MACHINERY] = 9
+for _t in (SHUTTLE_HULL, SHUTTLE_TOP, SHUTTLE_LOW, SHUTTLE_GLASS, BAY_DOOR):
+    SOUND_COST[_t] = 9
 SOUND_COST[HULL] = 0
 SOUND_COST[VOID] = 0
 

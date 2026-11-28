@@ -60,7 +60,7 @@ KINDS = {
           ("lockers", "Locker Room", 2), ("rec", "Recreation", 1), ("lav", "Washroom", 2)],
     "B": [("lab", "Research Lab", 5), ("containment", "Containment Cell", 3), ("storage", "Sample Storage", 3),
           ("morgue", "Morgue", 1), ("office", "Research Office", 2), ("server", "Server Room", 2),
-          ("lockers", "Decon Lockers", 2), ("hydro", "Bio Garden", 1)],
+          ("lockers", "Decon Lockers", 2), ("hydro", "Bio Garden", 1), ("cryo", "Cryogenics", 1)],
     "C": [("machine", "Machine Shop", 4), ("storage", "Parts Store", 4), ("pumps", "Coolant Pumps", 3),
           ("server", "Control Relay", 2), ("lockers", "Crew Lockers", 2), ("office", "Shift Office", 1),
           ("generator", "Aux Generator", 2)],
@@ -484,6 +484,12 @@ class Gen:
     def furnish(self, room: Room) -> None:
         rng, k, a = self.rng, room.kind, room.area
         n = max(1, a // 14)
+        if k in ("mess", "rec") and rng.random() < 0.7:
+            self.scatter(room, T.VENDING, 1)
+        elif k in ("lockers", "office", "machine") and rng.random() < 0.12:
+            self.scatter(room, T.VENDING, 1)
+        if k == "bay":
+            self.build_shuttle(room)
         if k == "quarters":
             self.scatter(room, T.BUNK, rng.randint(2, 2 + n))
             self.scatter(room, T.LOCKER, rng.randint(1, 3))
@@ -552,6 +558,7 @@ class Gen:
             self.scatter(room, T.PIPES, 2 + n)
         elif k == "cryo":
             self.scatter(room, T.CRYO, 3 + n)
+            self.scatter(room, T.CONSOLE, 1)
             self.scatter(room, T.LOCKER, 1)
         elif k == "cargo":
             mids = self.middle_cells(room)
@@ -678,6 +685,59 @@ class Gen:
             spot = self.rng.choice(spots)
         self.d.tiles[spot] = tile
         return spot
+
+    # the escape shuttle, nose to the bay doors: A = airlock, . = docking pad
+    SHUTTLE_SHAPE = ("▄█████▄",
+                     "███████",
+                     "A██████",
+                     "███████",
+                     "▀█▒▒▒█▀",
+                     ".▀███▀.")
+
+    def build_shuttle(self, room: Room) -> tuple[int, int] | None:
+        """Park NARROW MERCY in the bay: as far aft as it fits, nose against the outer hull
+        (which becomes the bay doors), ringed by a docking pad. Returns the airlock cell."""
+        t, shape = self.d.tiles, self.SHUTTLE_SHAPE
+        glyph = {"▄": T.SHUTTLE_TOP, "█": T.SHUTTLE_HULL, "▀": T.SHUTTLE_LOW, "▒": T.SHUTTLE_GLASS,
+                 "A": T.SHUTTLE}
+        inside = set(room.cells())
+        floorish = (T.FLOOR, T.BLOOD, T.RESIN)
+        h, w = len(shape), len(shape[0])
+        ax, ay = next((x, y) for y, row in enumerate(shape) for x, ch in enumerate(row) if ch == "A")
+
+        def fits(x0, y0):
+            for y, row in enumerate(shape):
+                for x, ch in enumerate(row):
+                    c = (x0 + x, y0 + y)
+                    if c not in inside or t[c] not in floorish:
+                        return False
+            if (x0 + ax - 1, y0 + ay) not in inside or t[x0 + ax - 1, y0 + ay] not in floorish:
+                return False                     # room to stand at the airlock
+            below = [t[x0 + x, y0 + h] for x in range(1, w - 1)]
+            return all(b in (T.HULL, T.WINDOW) for b in below)
+
+        old = t.copy()
+        for x0, y0 in ((x0, y0) for x0 in range(room.x1, room.x0 - 1, -1)
+                       for y0 in range(room.y1, room.y0 - 1, -1)):
+            if not fits(x0, y0):
+                continue
+            for y, row in enumerate(shape):
+                for x, ch in enumerate(row):
+                    if ch in glyph:
+                        t[x0 + x, y0 + y] = glyph[ch]
+            if self.walk_ok(room):
+                break
+            t[:] = old                           # it boxed something in: try the next spot
+        else:
+            return None
+        for x in range(x0 - 1, x0 + w + 1):          # docking pad around it
+            for y in range(y0 - 1, y0 + h):
+                if (x, y) in inside and t[x, y] in floorish:
+                    t[x, y] = T.DOCK_PAD
+        for x in range(x0, x0 + w):                  # space doors in the hull under the nose
+            if t[x, y0 + h] in (T.HULL, T.WINDOW):
+                t[x, y0 + h] = T.BAY_DOOR
+        return (x0 + ax, y0 + ay)
 
     def room_fixture(self, room: Room, tile: int) -> tuple[int, int] | None:
         placed = self.scatter(room, tile, 1)
@@ -877,6 +937,7 @@ def finish(g: Gen, n_drones: int, avoid=None, vents: int = 14) -> None:
     g.d.systems = [System(f"lights{i}", f"Lights: {SECTOR_NAMES[i]}", 1, True) for i in range(3)] + \
         [System("doorlocks", "Door Locks", 1, True, "Unpowered, lockdown doors release."),
          System("vents", "Vent Seals", 2, False, "Seals the ducts. Nothing crawls - you included.")]
+    g.wall_fixture(T.VENDING)
     g.lights()
     g.vents(vents)
     g.blood_trails(10)
@@ -912,16 +973,19 @@ def stock_hidden(g: Gen, crew: dict, role: str) -> None:
 
 # ---------------------------------------------------------------------- the three decks
 
-def plan_b(rng, crew, diff, codes) -> tuple[Deck, dict]:
+def plan_b(rng, crew, diff, codes, pads) -> tuple[Deck, dict]:
     """Research deck: where you wake up. Splicer + tracker, amber card, red card (security, in
     the old armory), the cold store (keypad, starboard vestibule) and the tripped breaker for
     the cargo lift down to C (port vestibule)."""
+    # you wake either in a cryo pod in Cryogenics, or on a gurney in Quarantine Observation
+    wake = rng.choice(["cryo", "gurney"])
+    kind, room_name = ("cryo", "Cryogenics") if wake == "cryo" else ("observation", "Quarantine Observation")
     while True:
         g = base_deck("B", rng)
         if g is None:
             continue
         d, lm = g.d, g.landmarks
-        start = g.pick_room(tag="start", kind="observation", name="Quarantine Observation",
+        start = g.pick_room(tag="start", kind=kind, name=room_name,
                             lock="lockdown", min_area=20, sector=1)
         manager = g.pick_room(tag="manager", kind="office", name="Lab Director's Office", min_area=16,
                               far_from=start.centre)
@@ -945,10 +1009,8 @@ def plan_b(rng, crew, diff, codes) -> tuple[Deck, dict]:
                                      "the signal glyphs before the window closes. If it's close, "
                                      "DON'T hack - hide first."),
                  name=f"body of {crew['tech1']}")
-    g.terminal(start, "OBSERVATION TERMINAL", [("Patient file", (
-        "Patient: systems technician, sedated for observation after suit breach on the "
-        "Kessra surface run. Vitals normal. Sedation cycle: 72h. Do not wake without "
-        "Dr. " + lore.surname(crew["manager"]) + "'s approval."))])
+    g.terminal(start, "CRYO TERMINAL" if wake == "cryo" else "OBSERVATION TERMINAL", [("Patient file", (
+        lore.WAKE[wake][1].format(manager=lore.surname(crew["manager"]))))])
     # manager: amber card on her body + logs with the cold store code
     g.place_body(manager, [("amber_card", 1), ("medkit", 1)],
                  note=lore.body_note(rng, crew, "manager", "I should have burned it while it slept."),
@@ -965,6 +1027,7 @@ def plan_b(rng, crew, diff, codes) -> tuple[Deck, dict]:
     g.place_item(cold, "medkit")
     conduit = g.room_fixture(breaker, T.CONDUIT)
     d.features[conduit] = {"kind": "conduit"}
+    g.terminal(breaker, "BREAKER ROOM TERMINAL", lore.locked_room_transcript(rng))
     # infrastructure
     s1 = g.wall_fixture(T.SAVE, near=start.centre)
     s2 = g.wall_fixture(T.SAVE, sector=2)
@@ -979,17 +1042,22 @@ def plan_b(rng, crew, diff, codes) -> tuple[Deck, dict]:
             g.terminal(room, f"TERMINAL {room.name.upper()}", lore.ambient(rng, crew, room.name, rng.randint(1, 2)))
         if room.kind == "containment" and rng.random() < 0.6:
             g.resin(room.centre, 3)
-    for room in rng.sample([r for r in d.rooms if r.kind != "void" and not r.tag], 4):
+    who = {"scientist1": "a researcher", "scientist2": "a researcher", "security": "a security officer",
+           "tech2": "a technician"}
+    roles = rng.sample(list(who), len(who))          # one body each, so nobody dies twice
+    for room, role in zip(rng.sample([r for r in d.rooms if r.kind != "void" and not r.tag], 4), roles):
         g.place_body(room, [(rng.choice(["noisemaker", "flare", "battery", "medkit"]), 1)],
-                     note=lore.body_note(rng, crew, rng.choice(["scientist1", "scientist2", "tech2"]),
-                                         lore.ambient(rng, crew, room.name, 1)[0][1]),
-                     name="body of a researcher")
+                     note=pads.note(role, room.name), name=f"body of {who[role]}")
     stock_hidden(g, crew, "scientist2")
-    start_cell = next(c for c in g.free_floor(start) if not d.container_at(*c))
-    return d, {"start": start_cell, "start_room": start.id}
+    # stand up right beside the pod / gurney you woke in
+    bed = T.CRYO if wake == "cryo" else T.GURNEY
+    free = [c for c in g.free_floor(start) if not d.container_at(*c)]
+    beside = [c for c in free if any(d.tiles[c[0] + dx, c[1] + dy] == bed for dx, dy in DIRS4)]
+    start_cell = (beside or free)[0]
+    return d, {"start": start_cell, "start_room": start.id, "wake": wake, "start_name": room_name}
 
 
-def plan_a(rng, crew, diff, codes) -> Deck:
+def plan_a(rng, crew, diff, codes, pads) -> Deck:
     """Command deck: bridge in the nose, captain's quarters (red), armory (keypad), medlab,
     comms room."""
     while True:
@@ -1026,16 +1094,19 @@ def plan_a(rng, crew, diff, codes) -> Deck:
     for room in d.rooms:
         if room.kind in ("office", "comms") and not room.tag and rng.random() < 0.5:
             g.terminal(room, f"TERMINAL {room.name.upper()}", lore.ambient(rng, crew, room.name, rng.randint(1, 2)))
-    for room in rng.sample([r for r in d.rooms if r.kind != "void" and not r.tag], 3):
+    who = {"cook": "a cook", "comms": "a comms officer", "medic": "a medic"}
+    roles = rng.sample(list(who), len(who))
+    for room, role in zip(rng.sample([r for r in d.rooms if r.kind != "void" and not r.tag], 3), roles):
         g.place_body(room, [(rng.choice(["noisemaker", "flare", "battery", "medkit"]), 1)],
-                     note=lore.body_note(rng, crew, rng.choice(["cook", "comms", "medic"]),
-                                         lore.ambient(rng, crew, room.name, 1)[0][1]),
-                     name="body of a crewman")
+                     note=pads.note(role, room.name), name=f"body of {who[role]}")
+    # the officer who barricaded the armory, too late
+    g.place_body(armory, [("battery", 1)], note=pads.note("officer", armory.name),
+                 name=f"body of Officer {crew['officer']}")
     stock_hidden(g, crew, "cook")
     return d
 
 
-def plan_c(rng, crew, diff, codes) -> Deck:
+def plan_c(rng, crew, diff, codes, pads) -> Deck:
     """Engineering: reactor core, reactor relay control (red), three interlocks (Gamma is in
     coolant tank A), the parts cage with the fuse (lockdown), the shuttle bay aft."""
     while True:
@@ -1064,9 +1135,11 @@ def plan_c(rng, crew, diff, codes) -> Deck:
         spot = g.room_fixture(room, T.INTERLOCK)
         d.features[spot] = {"kind": "interlock", "id": i, "open": False}
     # the shuttle: airlock on the aft-most wall of the bay, clamp panel beside it
-    cells = sorted(bay.cells(), key=lambda c: (-c[0], abs(c[1] - (bay.y0 + bay.y1) // 2)))
-    sx, sy = next(c for c in cells if g.put(bay, c[0], c[1], T.SHUTTLE))
-    d.features[(sx, sy)] = {"kind": "shuttle"}
+    lock = next((c for c in bay.cells() if d.tiles[c] == T.SHUTTLE), None)
+    if lock is None:     # no room to park the shuttle: just an airlock on the aft wall
+        cells = sorted(bay.cells(), key=lambda c: (-c[0], abs(c[1] - (bay.y0 + bay.y1) // 2)))
+        lock = next(c for c in cells if g.put(bay, c[0], c[1], T.SHUTTLE))
+    d.features[lock] = {"kind": "shuttle"}
     clamp = g.room_fixture(bay, T.CLAMP_PANEL)
     d.features[clamp] = {"kind": "clamps", "fuse": False}
     g.scatter(bay, T.CRATE, 6, g.middle_cells(bay))
@@ -1083,10 +1156,10 @@ def plan_c(rng, crew, diff, codes) -> Deck:
         spot = g.wall_fixture(f, sector=sec, near=aft if sec == 1 else None)
         if spot:
             d.features[spot] = {"kind": "save" if f == T.SAVE else "junction"}
-    for room in rng.sample([r for r in d.rooms if r.kind != "void" and not r.tag], 3):
+    roles = rng.sample(["mech1", "mech2", "mech3"], 3)
+    for room, role in zip(rng.sample([r for r in d.rooms if r.kind != "void" and not r.tag], 3), roles):
         g.place_body(room, [(rng.choice(["fuel", "flare", "battery", "medkit"]), 1)],
-                     note=lore.body_note(rng, crew, "tech2", lore.ambient(rng, crew, room.name, 1)[0][1]),
-                     name="body of an engineer")
+                     note=pads.note(role, room.name), name="body of an engineer")
     for room in rng.sample([r for r in d.rooms if r.kind != "void" and not r.tag], 2):
         g.resin(room.centre, 4)
     # the science blister: someone's private observatory, reachable only through the ducts
@@ -1104,9 +1177,10 @@ def generate(seed: int, difficulty: str = "Hardened") -> tuple[Ship, dict]:
     rng = random.Random(seed)
     crew = lore.crew(rng)
     codes = {"cold": code4(rng), "armory": code4(rng), "interlock": code4(rng), "override": code4(rng)}
-    b, info = plan_b(rng, crew, difficulty, codes)
-    a = plan_a(rng, crew, difficulty, codes)
-    c = plan_c(rng, crew, difficulty, codes)
+    pads = lore.Pads(rng, crew)
+    b, info = plan_b(rng, crew, difficulty, codes, pads)
+    a = plan_a(rng, crew, difficulty, codes, pads)
+    c = plan_c(rng, crew, difficulty, codes, pads)
     ship = Ship({"A": a, "B": b, "C": c}, seed=seed)
     info.update(crew=crew, codes=codes)
     return ship, info

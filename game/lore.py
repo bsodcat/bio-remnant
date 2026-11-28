@@ -17,7 +17,8 @@ LAST = ["Imrie", "Okafor", "Lindqvist", "Varga", "Achebe", "Moreau", "Haldane", 
         "Harrow", "Ishikawa", "Petrov", "Lund", "Okoro", "Vance", "Whitlock", "Zeller"]
 
 ROLES = ["captain", "engineer", "manager", "security", "medic", "comms", "scientist1",
-         "scientist2", "tech1", "tech2", "cook", "pilot"]
+         "scientist2", "tech1", "tech2", "cook", "pilot", "officer", "mech1", "mech2", "mech3",
+         "scientist3"]                       # scientist3 is missing: named in logs, never found
 
 
 def crew(rng: random.Random) -> dict[str, str]:
@@ -47,6 +48,17 @@ def manager_logs(rng, c, cold_code: str, cold_name: str) -> list[tuple[str, str]
             "The cyst wall thinned 30% overnight. It responds to sound - not light, SOUND. "
             "Footsteps in the corridor set off movement inside the cyst. Told everyone on "
             "the research deck to keep their voices down. They laughed.")),
+        (f"{stamp(rng, 216)} RESTRICTED", (
+            "The specimen has begun exhibiting coordinated movement across multiple isolated "
+            "tissue samples.\n"
+            "Each sample appears to respond to stimuli originating from other samples.\n"
+            "This suggests the organism may possess a distributed nervous system.\n"
+            "It is possible that the entire station has become part of its sensory apparatus.\n"
+            "I have instructed the remaining research personnel to cease all communication "
+            "regarding this discovery.\n"
+            "Corporate command has been notified.\n"
+            "Their response was unexpected.\n"
+            "They have requested that the specimen remain alive.")),
         (f"{stamp(rng, 217)} {cold_name} access", (
             f"Moved the field kits and the spare EMP charges into {cold_name} after "
             f"Security started 'requisitioning'. Keypad code is {cold_code}. "
@@ -104,7 +116,7 @@ def captain_logs(rng, c, override: str) -> list[tuple[str, str]]:
             "The shuttle on C has a launch window of a few minutes. Make them count.")),
         (f"{stamp(rng, 219)} unsent - personal", (
             "Ilse - if this reaches you, I'm sorry. Tell the kids the ship was beautiful. "
-            "It was, once.")),
+            "I shou-I love you.")),
     ]
 
 
@@ -133,7 +145,8 @@ def bridge_logs(rng, c) -> list[tuple[str, str]]:
             f"Pilot {p}. Holding station over Kessra IV. The ruin's thermal signature "
             "spiked again when the surface team cut into the inner chamber.")),
         (f"{stamp(rng, 218)} Nav log", (
-            "Course locked for the relay at Tesh. 61 days. We will not survive 61 days.")),
+            "Course locked for the relay at Tesh. 61 days. We won't survive that long."
+            "We don't have the rations.")),
     ]
 
 
@@ -141,9 +154,10 @@ def bridge_logs(rng, c) -> list[tuple[str, str]]:
 
 AMBIENT = [
     ("Maintenance ticket #{n}", "Vent grate in {room} rattles. Replaced fasteners twice. "
-     "Something keeps working them loose from the inside."),
+     "Something keeps working them loose from the inside. Next time someone calls me, "
+     "I'll be in the lounge, I have a feeling that pipe near {room} is gonna act up soon."),
     ("Shift roster", "{a} and {b} swapped nights again. Third time this week. Somebody tell "
-     "Payroll."),
+     "Payroll. Oh and one more thing, don't annoy {a} this week he's had it rough already."),
     ("Re: noises", "It's the hull cooling, {a}. Ships creak. Go back to sleep."),
     ("Re: Re: noises", "Ships don't creak in a rhythm, {b}."),
     ("Medical note", "{a} reports insomnia, auditory hallucinations ('breathing in the walls'). "
@@ -156,9 +170,10 @@ AMBIENT = [
     ("unsent", "if you hear it in the vents DON'T MOVE. it hunts by sound. it found {a} "
      "because she ran."),
     ("unsent", "hid in a locker for two hours. it stood right outside. i held my breath until "
-     "i saw stars. it left. it LEFT."),
+     "i saw stars. it left. im headed for medical."),
     ("Note to self", "The motion tracker picks it up through bulkheads, but the thing can hear "
-     "the tracker chirp too. Keep it down when it's close."),
+     "the tracker chirp too. Keep it down when it's close. I have to get to that shuttle before "
+     "it finds me."),
     ("Lights", "Turning the lights off made it worse for us, not it. Or better? It can't see "
      "you in the dark. Neither can the drones."),
     ("Re: custodians", "The custodians announce themselves. Loudly. If one spots you, IT "
@@ -193,15 +208,262 @@ def body_note(rng, c, role: str, text: str) -> tuple[str, str]:
     return (f"{c[role]} - personal datapad", text)
 
 
-INTRO = (
-    "You wake to the hiss of a failing IV line.\n\n"
-    "Quarantine observation, Deck B. The sedation monitor beside your cot reads ERROR. "
-    "The lights stutter. Somewhere above the ceiling, something heavy shifts its weight "
-    "and goes still.\n\n"
-    "You are the systems technician aboard the DSV CALDERA VANE. Everyone else is "
+# ---------------------------------------------------------------------- personal datapads
+# What a dead crew member's own datapad says, by role. Each entry turns up at most once per ship;
+# when a role's pool runs dry the pad falls back to an AMBIENT line.
+#
+# Placeholders (all surnames):
+#   {surname}   a colleague of the writer (see COLLEAGUES) - never the writer
+#   {captain} {engineer} {manager} {security} {medic} {comms} {scientist1} {scientist2}
+#   {tech1} {tech2} {cook} {pilot}   that crew member
+#   {me}        the writer          {a} {b}  two other random crew
+#   {room}      room the pad lies in    {n}  a 3-digit number    {d}  days out from Kessra
+#   {custodian} the rogue custodian unit's ID, e.g. CU-417 (one unit per ship, same in every entry)
+# A single \n is a line break, \n\n a blank line. An entry is either the text alone (titled
+# "<name> - personal datapad") or a (kind, text) pair, titled "<name> - <kind>".
+
+SCIENTIST = [
+    "The specimen continues to demonstrate cellular regeneration at a rate previously thought "
+    "impossible.\n"
+    "We have observed complete reconstruction of damaged tissue within minutes. More concerning "
+    "is its apparent ability to reproduce the structural properties of foreign biological "
+    "material.\n"
+    "Yesterday, a tissue sample was exposed to a human blood specimen.\n"
+    "This morning, the sample had developed something resembling a vascular system.\n"
+    "Dr. {surname} believes this is merely an adaptive response.\n"
+    "I am less convinced.\n"
+    "I have requested that we discontinue live exposure testing.",
+    ("Private research log - medical ward",
+     "We found the remains of the missing personnel in the specimen's chamber.\n"
+     "Or what I assume were their remains.\n"
+     "There were no bones. No identifiable organs. Only a mass of tissue arranged into something "
+     "vaguely human.\n"
+     "It had faces.\n"
+     "Not complete faces. Impressions. Half-formed mouths. Eyes that had never finished "
+     "developing.\n"
+     "One of them was speaking.\n"
+     "I recognized the voice.\n"
+     "It belonged to Dr. {scientist3}.\n"
+     "He has been missing for six days."),
+]
+
+SECURITY = [
+    ("Maintenance report",
+     "I don't care what the science team says.\n"
+     "Something is moving in the ventilation shafts.\n"
+     "I heard it last night. Three knocks, then scratching. I called engineering, but they said "
+     "the Custodians had already inspected the ducts.\n"
+     "Funny thing is, when I checked the maintenance report, there was no inspection scheduled.\n"
+     "I asked {custodian} about it.\n"
+     "It told me the ducts were occupied.\n"
+     "I asked by what.\n"
+     "It just stood there.\n"
+     "I swear these machines are getting worse."),
+    ("Emergency incident report",
+     "Biological containment breach confirmed at 0341 station time.\n"
+     "Three personnel unaccounted for. Two confirmed fatalities.\n"
+     "Security footage indicates the specimen exited containment through an access hatch despite "
+     "all primary and secondary locks remaining engaged.\n"
+     "No structural damage was detected on the chamber itself.\n"
+     "The specimen appears to have torn through the observation wall.\n"
+     "All personnel are ordered to remain in designated safe areas until further notice."),
+]
+
+MEDIC = [
+    ("Medical report",
+     "Patient: Custodian Unit {custodian}.\n"
+     "The unit was recovered from the lower laboratory. Its outer plating was partially dissolved. "
+     "Internal components showed extensive organic contamination.\n"
+     "The strange part is not the contamination.\n"
+     "The unit's central processing core has been replaced.\n"
+     "Something has grown around it, it's some sort of resin-like substance.\n"
+     "I can see electrical impulses traveling through what appears to be living tissue. The unit "
+     "is still functioning, but its behavior is no longer consistent with its original "
+     "programming.\n"
+     "It keeps asking where the other units are. I wonder if it caught what it's seen in its "
+     "camera lens.\n"
+     "I have pulled its memory core for an immediate investigation."),
+]
+
+# the officer who barricaded the armory on Deck A (not the Chief - that's "security")
+OFFICER = [
+    ("Final security transmission",
+     "This is Officer {me}. Anyone receiving this, listen carefully.\n"
+     "Do not trust the Custodians.\n"
+     "I repeat, do not trust the Custodians.\n"
+     "They're opening doors. I've watched them do it. They stand outside sealed rooms for hours, "
+     "then the locks disengage.\n"
+     "They're not malfunctioning.\n"
+     "They're helping it - this thing.\n"
+     "I just saw {custodian} dragging something down the corridor. I thought it was a body.\n"
+     "It was still moving.\n"
+     "I'm locking myself inside the armory. If anyone is left, come find me.\n"
+     "Don't bring a Custodian."),
+]
+
+# engineering crew on Deck C (mech1-3)
+MECHANIC = [
+    ("Systems engineer log",
+     "I ran the diagnostics again.\n"
+     "The Custodians are receiving instructions from an unidentified source.\n"
+     "The signal originates from somewhere inside the biological containment wing.\n"
+     "I disconnected the external communications relay.\n"
+     "The signal continued.\n"
+     "I removed the network interface.\n"
+     "The signal continued.\n"
+     "I shut down the entire maintenance grid.\n"
+     "Three units powered back on without authorization.\n"
+     "They are communicating through something other than the station network.\n"
+     "I don't know how."),
+    ("Engineering note",
+     "I found something inside the maintenance network.\n"
+     "It's not a virus. It doesn't rewrite code. It doesn't even appear to understand the "
+     "architecture of the systems it's interacting with.\n"
+     "It sends electrical patterns through the Custodians.\n"
+     "The units respond by performing maintenance tasks. And these high-pitched chirps, I think "
+     "it's reprogrammed them.\n"
+     "Opening doors. Moving equipment. Disabling lights. Repairing ventilation.\n"
+     "It is using them as hands.\n"
+     "We built a workforce that never sleeps, never questions orders, and can access almost every "
+     "part of this station.\n"
+     "I think we built hell with our own hands."),
+    ("Unsent message",
+     "I think it remembers them.\n"
+     "Not their memories. Not their thoughts.\n"
+     "Something deeper.\n"
+     "It has started reproducing sounds recorded throughout the station. Conversations. Emergency "
+     "announcements. Personal messages.\n"
+     "Last night, I heard my wife calling my name from the ventilation system.\n"
+     "My wife died eleven years ago.\n"
+     "I checked the recording archives.\n"
+     "There was no recording of her voice.\n"
+     "I don't think it is imitating us anymore.\n"
+     "I think it is trying to communicate."),
+]
+
+PERSONAL: dict[str, list] = {
+    "scientist1": SCIENTIST,
+    "scientist2": SCIENTIST,
+    "security": SECURITY,
+    "officer": OFFICER,
+    "medic": MEDIC,
+    "mech1": MECHANIC,
+    "mech2": MECHANIC,
+    "mech3": MECHANIC,
+}
+
+# who {surname} may be, per writer; roles not listed pick anyone else aboard
+COLLEAGUES = {
+    "scientist1": ["scientist2", "manager"],
+    "scientist2": ["scientist1", "manager"],
+    "officer": ["security"],
+    "mech1": ["engineer", "mech2", "mech3"],
+    "mech2": ["engineer", "mech1", "mech3"],
+    "mech3": ["engineer", "mech1", "mech2"],
+}
+
+
+def locked_room_transcript(rng) -> list[tuple[str, str]]:
+    """Terminal log in a lockdown-sealed room: someone outside, a custodian at the panel."""
+    return [(f"{stamp(rng, 218)} Audio transcript", (
+        '"Custodian, open the door."\n'
+        '"Access denied. Quarantine protocol active."\n'
+        '"Please. There\'s something out here."\n'
+        '"Access denied."\n'
+        '"I\'m injured. Please let me in."\n'
+        '"Biological contamination detected."\n'
+        '"I\'m human! Open the door!"\n'
+        '"I\'m sorry, Dave. I\'m afraid I can\'t do that."\n'
+        '"PLEASE I-"\n'
+        '[Three seconds of silence.]\n'
+        '"Would you like assistance?"\n'
+        '[Recording terminated.]'))]
+
+
+class Pads:
+    """Deals personal datapads for one ship, so no entry turns up twice."""
+
+    def __init__(self, rng: random.Random, c: dict[str, str]):
+        self.rng, self.c, self.used = rng, c, set()
+        self.custodian = f"CU-{rng.randint(100, 999)}"     # the same rogue unit in every entry
+
+    def note(self, role: str, room: str) -> tuple[str, str]:
+        rng, c = self.rng, self.c
+        pool = [t for t in PERSONAL.get(role, []) if t not in self.used]
+        if not pool:
+            return body_note(rng, c, role, ambient(rng, c, room, 1)[0][1])
+        entry = rng.choice(pool)
+        self.used.add(entry)
+        kind, text = entry if isinstance(entry, tuple) else ("personal datapad", entry)
+        others = [r for r in c if r != role]
+        a, b = rng.sample(others, 2)
+        fill = {r: surname(name) for r, name in c.items()}
+        fill.update(me=surname(c[role]), surname=surname(c[rng.choice(COLLEAGUES.get(role, others))]),
+                    a=surname(c[a]), b=surname(c[b]), room=room, n=rng.randint(100, 999),
+                    d=rng.randint(20, 90), custodian=self.custodian)
+        return (f"{c[role]} - {kind}", text.format(**fill))
+
+
+# What a custodian says while it chases you: one script per chase, a line every few seconds,
+# never the same script twice running. Each line is shouted (it makes noise). When a script runs
+# out, the unit falls back to CUSTODIAN_BARKS.
+CUSTODIAN_SCRIPTS = [
+    ["Good evening, personnel.",
+     "You appear to be injured.",
+     "Please remain still while I assess the damage.",
+     "Thank you for your cooperation."],
+    ["Maintenance request received.",
+     "Please identify the damaged structure.",
+     "...",
+     "You are damaged.",
+     "I can repair you."],
+    ["Personnel identification required.",
+     "Scanning.",
+     "Scanning.",
+     "You have been reported deceased.",
+     "Would you like to dispute this report?"],
+    ["The remainder has requested your presence.",
+     "Please follow me.",
+     "There is no need to be afraid.",
+     "We have already prepared a place for you."],
+]
+
+CUSTODIAN_BARKS = ["PLEASE REMAIN CALM.", "COMPLIANCE IS MANDATORY.", "YOU ARE IN A RESTRICTED AREA.",
+                   "MEDICAL ASSISTANCE IS EN ROUTE."]
+
+
+# where you wake (shipgen picks one per ship): the opening paragraph and your patient file
+WAKE = {
+    "gurney": (
+        "You wake to the hiss of a failing IV line.\n\n"
+        "Quarantine observation, Deck B. You are strapped to a medical gurney, the straps "
+        "slack. The sedation monitor beside you reads ERROR. The lights stutter. Somewhere "
+        "above the ceiling, something heavy shifts its weight and goes still.",
+        "Patient: systems technician, sedated for observation after suit breach on the "
+        "Kessra surface run. Vitals normal. Sedation cycle: 72h. Do not wake without "
+        "Dr. {manager}'s approval."),
+    "cryo": (
+        "You wake to the shriek of a cryo pod venting.\n\n"
+        "Cryogenics, Deck B. Frost cracks off the lid as it swings up. The stasis monitor "
+        "flashes EMERGENCY THAW - POWER FAULT. The other pods are dark. The lights stutter. "
+        "Somewhere above the ceiling, something heavy shifts its weight and goes still.",
+        "Patient: systems technician, placed in cryo-stasis for observation after suit breach "
+        "on the Kessra surface run. Vitals normal. Stasis cycle: 72h. Do not thaw without "
+        "Dr. {manager}'s approval."),
+}
+
+_INTRO_END = (
+    "\n\nYou are the systems technician aboard the DSV CALDERA VANE. Everyone else is "
     "either dead or hiding. The thing they brought back from Kessra IV is loose.\n\n"
     "Nobody is coming. Destroy the ship. Get off it alive."
 )
+
+
+def intro(wake: str = "gurney") -> str:
+    return WAKE.get(wake, WAKE["gurney"])[0] + _INTRO_END
+
+
+INTRO = intro("gurney")
 
 VICTORY = (
     "NARROW MERCY tears free of the clamps and falls away into the dark.\n\n"

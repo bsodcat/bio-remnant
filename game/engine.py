@@ -24,6 +24,7 @@ import tcod.los
 
 from . import ai
 from . import colors as C
+from . import derelict
 from . import shipgen
 from . import tiles as T
 from .entities import AWAY, HUNT, RETREAT, Alien, Container, Drone, Item, Player
@@ -68,6 +69,8 @@ class Engine:
         self.ship, info = shipgen.generate(seed, difficulty)
         self.crew, self.codes = info["crew"], info["codes"]
         self.start_room = info["start_room"]
+        self.wake = info.get("wake", "gurney")                    # cryo | gurney
+        self.start_name = info.get("start_name", "Quarantine Observation")
         self.deck_letter = "B"
         x, y = info["start"]
         self.player = Player(x, y, "@", C.PLAYER, "you", stance="sneak")
@@ -517,6 +520,7 @@ class Engine:
             self.say("It's too low to walk under - crouch (C) to crawl beneath.", C.MSG_SYSTEM)
             return False
         if not T.WALKABLE[tile] and not T.CROUCH_ONLY[tile]:
+            self.bump_describe(nx, ny)
             return False
         if dx and dy and not (d.walkable(p.x + dx, p.y) or d.walkable(p.x, p.y + dy)):
             return False                                   # no squeezing between corners
@@ -537,9 +541,18 @@ class Engine:
     def check_room_entry(self) -> None:
         p, d = self.player, self.deck
         rid = int(d.room_id[p.x, p.y])
+        seen = self.flags.setdefault("seen_rooms", set())
+        if (self.deck_letter, rid) not in seen:
+            seen.add((self.deck_letter, rid))
+            room = next((r for r in d.rooms if r.id == rid), None)
+            if room is not None:
+                line = derelict.pick(derelict.ROOMS.get(room.kind, []), self.deck_letter, rid, room.kind)
+                if line:
+                    self.say(line, C.MSG_SYSTEM)
         if self.deck_letter == "B" and rid != self.start_room and not self.flags["left_start"]:
             self.flags["left_start"] = True
-            self.say("You're out of quarantine. Find a way to arm the self-destruct - and a way off.",
+            where = getattr(self, "start_name", "Quarantine Observation").lower()
+            self.say(f"You're out of {where}. Find a way to arm the self-destruct - and a way off.",
                      C.MSG_STORY)
 
     def pick_up_here(self) -> None:
@@ -631,7 +644,7 @@ class Engine:
             if not d.in_bounds(x, y):
                 continue
             if (x, y) in d.features or (x, y) in d.terminals or (x, y) in d.lifts \
-                    or d.tiles[x, y] in (T.LOCKER, T.VENT, T.MEDSTATION) or d.container_at(x, y) \
+                    or d.tiles[x, y] in (T.LOCKER, T.VENT, T.MEDSTATION, T.VENDING) or d.container_at(x, y) \
                     or (d.door_at(x, y) and dx | dy):
                 out.append((x, y))
         fx, fy = p.x + p.facing[0], p.y + p.facing[1]
@@ -685,6 +698,8 @@ class Engine:
             return True
         if tile == T.MEDSTATION:
             return self.use_medstation(x, y)
+        if tile == T.VENDING:
+            return self.use_vending(x, y)
         feat = d.features.get((x, y))
         if feat is None:
             return False
@@ -1053,7 +1068,7 @@ class Engine:
     def objectives(self) -> list[tuple[str, bool]]:
         f = self.flags
         return [
-            ("Escape quarantine observation", f["left_start"]),
+            (f"Escape {getattr(self, 'start_name', 'Quarantine Observation')}", f["left_start"]),
             ("Find the captain's self-destruct override code", f["override"]),
             ("Restore Deck B's breaker and power the cargo lift", f["breaker"] and self.ship.decks["B"].powered("lift")),
             (f"Release the coolant interlocks ({sum(f['interlocks'])}/3)", all(f["interlocks"])),
@@ -1065,7 +1080,8 @@ class Engine:
     def hint(self) -> str:
         p, f = self.player, self.flags
         if not p.has("splicer"):
-            return "Search the body in the observation room (stand next to it, press E)."
+            return (f"Search the body in {getattr(self, 'start_name', 'Quarantine Observation')} "
+                    "(stand next to it, press E).")
         if not f["left_start"]:
             return "Hack the lockdown door: walk into it with the splicer."
         if not p.has("amber_card") and not p.has("red_card"):
@@ -1090,6 +1106,55 @@ class Engine:
         return "RUN. The shuttle bay, aft of Deck C."
 
     # ------------------------------------------------------------------ describing things
+    VENDING_STOCK = 2           # snacks per machine
+    VENDING_HEAL = 15
+
+    def use_vending(self, x: int, y: int) -> bool:
+        """A little health, a lot of noise. Each machine has a couple of things left in it."""
+        p, key = self.player, (self.deck_letter, x, y)
+        used = self.flags.setdefault("vending", {})
+        n = used.get(key, 0)
+        if n >= self.VENDING_STOCK:
+            self.say(derelict.pick(derelict.VENDING_EMPTY, *key), C.MSG_SYSTEM)
+            return False
+        if p.hp >= p.max_hp:
+            self.say("You're not hurt. Not worth the noise.", C.MSG_SYSTEM)
+            return False
+        used[key] = n + 1
+        gain = min(self.VENDING_HEAL, p.max_hp - p.hp)
+        p.hp += gain
+        self.sfx("pickup", x, y)
+        self.say(derelict.pick(derelict.VENDING_EAT, *key, n) + f" (+{gain} health)", C.MSG_GOOD)
+        self.act(25, 6)                               # the clunk carries
+        return True
+
+    def flavour(self, x: int, y: int) -> str:
+        """What the thing at (x, y) looks like now (derelict.py), plus its gameplay hint."""
+        d, key = self.deck, (self.deck_letter, x, y)
+        drone = d.actor_at(x, y)
+        if drone and self.visible[x, y]:
+            return derelict.pick(derelict.CUSTODIAN, drone.name)
+        box = d.container_at(x, y)
+        if box is not None and box.body:
+            return derelict.pick(derelict.BODY, *key)
+        tid = int(d.tiles[x, y])
+        text = derelict.pick(derelict.TILES.get(T.name(tid), []), *key)
+        hint = T.DESCRIPTIONS.get(tid) or ""
+        return " ".join(s for s in (text, hint) if s)
+
+    def bump_describe(self, x: int, y: int) -> None:
+        """Walking into furniture describes it - once, until you bump into something else."""
+        tid = int(self.deck.tiles[x, y])
+        if tid in (T.WALL, T.HULL, T.VOID, T.TANKAGE, T.MACHINERY):
+            return                       # plain walls would spam the log while you steer
+        key = (self.deck_letter, x, y)
+        if getattr(self, "last_bump", None) == key:
+            return
+        self.last_bump = key
+        text = self.flavour(x, y)
+        if text:
+            self.say(text, C.MSG_SYSTEM)
+
     def describe(self, x: int, y: int) -> list[str]:
         d, p = self.deck, self.player
         if not d.in_bounds(x, y):

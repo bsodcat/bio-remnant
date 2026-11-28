@@ -28,6 +28,7 @@ import numpy as np
 import tcod.los
 
 from . import colors as C
+from . import lore
 from . import tiles as T
 from .entities import AWAY, HUNT, INVESTIGATE, RETREAT, ROAM, SEARCH, Alien, Drone
 
@@ -453,7 +454,11 @@ def drone_act(engine: "Engine", dr: Drone) -> None:
             and (engine.compute_visibility() > 0.22 or math.hypot(dr.x - p.x, dr.y - p.y) < 2.5))
     if sees:
         if dr.state != "hostile":
-            engine.alert(f"{dr.name.upper()}: \"CREW MEMBER. REMAIN WHERE YOU ARE.\"", C.DRONE)
+            # a fresh chase: pick a script, not the one the last custodian used
+            last = getattr(engine, "last_script", -1)
+            dr.script = engine.rng.choice([i for i in range(len(lore.CUSTODIAN_SCRIPTS)) if i != last])
+            engine.last_script, dr.line = dr.script, 1
+            engine.alert(f"{dr.name.upper()}: \"{lore.CUSTODIAN_SCRIPTS[dr.script][0]}\"", C.DRONE)
             engine.make_noise(dr.x, dr.y, 12, "drone")
             engine.sfx("custodian_alert", dr.x, dr.y)
             dr.spoke_at = engine.time
@@ -463,11 +468,16 @@ def drone_act(engine: "Engine", dr: Drone) -> None:
             dr.lost += 1
             if dr.lost > 8:
                 dr.state, dr.path = "patrol", []
-        if engine.time - dr.spoke_at > 60:
+        script = lore.CUSTODIAN_SCRIPTS[dr.script] if 0 <= dr.script < len(lore.CUSTODIAN_SCRIPTS) else []
+        if dr.line < len(script) and engine.time - dr.spoke_at > 40:
+            line, dr.line = script[dr.line], dr.line + 1
+        elif engine.time - dr.spoke_at > 60:
+            line = engine.rng.choice(lore.CUSTODIAN_BARKS)
+        else:
+            line = None
+        if line and dr.state == "hostile":
             dr.spoke_at = engine.time
-            engine.say(f"{dr.name}: \"" + engine.rng.choice(
-                ["PLEASE REMAIN CALM.", "COMPLIANCE IS MANDATORY.", "YOU ARE IN A RESTRICTED AREA.",
-                 "MEDICAL ASSISTANCE IS EN ROUTE."]) + "\"", C.DRONE)
+            engine.say(f"{dr.name}: \"{line}\"", C.DRONE)
             engine.make_noise(dr.x, dr.y, 10, "drone")
             engine.sfx("custodian_talk", dr.x, dr.y)
         if max(abs(dr.x - p.x), abs(dr.y - p.y)) == 1 and not p.hidden_in and not p.in_vent:

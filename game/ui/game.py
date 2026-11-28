@@ -374,10 +374,10 @@ class ContextMenu(State):
         elif key == "look":
             lines = e.describe(*self.cell)
             e.say("You see: " + ", ".join(lines) + ".", C.MSG_SYSTEM)
-            tid = int(e.deck.tiles[self.cell])
-            desc = T.DESCRIPTIONS.get(tid)
-            if desc and (e.visible[self.cell] or e.deck.explored[self.cell]):
-                e.say(desc, C.MSG_SYSTEM)
+            if e.visible[self.cell] or e.deck.explored[self.cell]:
+                desc = e.flavour(*self.cell)
+                if desc:
+                    e.say(desc, C.MSG_SYSTEM)
 
     def on_draw(self, console) -> None:
         x = min(self.pos[0] + 1, R.SCREEN_W - self.w - 1)

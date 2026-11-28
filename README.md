@@ -59,7 +59,15 @@ Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT`.
   seals vs. lifts). Ship time keeps running while you work.
 - **Terminals** with crew logs and commands. A datapad keeps every log you read and notes any
   codes in them.
-- **Custodian drones** that patrol, attack, and announce you loudly.
+- **The dead tell the story**: crew bodies carry personal datapads written for their role (lab
+  scientists, security, the medic, engineers), and each entry turns up once per ship.
+- **Custodian drones** that patrol, attack, and recite unsettling scripts while they chase you.
+- **A derelict ship**: everything you examine or walk into, and every room you enter for the first
+  time, describes how far gone the ship is.
+- **Wake in cryo or on a gurney**: each run you start either in a Cryogenics pod or strapped to a
+  gurney in Quarantine Observation.
+- **Vending machines** for a quick bite of health, if you can stand the noise.
+- **NARROW MERCY** sits docked on the pad in the aft shuttle bay, nose to the bay doors.
 - **Save stations only** (☼). A self-destruct countdown with klaxon lighting, and two endings.
 - **Full mouse support**: click to walk (with path preview), click to interact, a right-click
   context menu, hover tooltips, clickable HUD slots, menus that follow hover, and wheel

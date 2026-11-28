@@ -626,11 +626,12 @@ class IntroScreen(State):
         super().__init__(app)
         self.t0 = app.t
         self.text = TextView()
-        self.text.set(lore.INTRO, 70)
+        self.intro = lore.intro(getattr(self.engine, "wake", "gurney"))
+        self.text.set(self.intro, 70)
 
     def on_event(self, event) -> None:
         if isinstance(event, (tcod.event.KeyDown, tcod.event.MouseButtonDown)):
-            if (self.app.t - self.t0) * 70 < len(lore.INTRO):
+            if (self.app.t - self.t0) * 70 < len(self.intro):
                 self.t0 = -999
             else:
                 from .game import GameScreen
@@ -642,5 +643,5 @@ class IntroScreen(State):
         x = (R.SCREEN_W - 76) // 2
         box(console, x, 10, 76, 26, "DSV CALDERA VANE — DECK B", fg=C.UI_FRAME)
         self.text.draw(console, x + 3, 12, 70, 20, chars=int(t * 70))
-        if t * 70 >= len(lore.INTRO):
+        if t * 70 >= len(self.intro):
             centred(console, 37, "press any key", fg=C.UI_DIM if int(self.app.t * 2) % 2 else C.UI_TEXT)

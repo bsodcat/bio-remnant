@@ -121,3 +121,5 @@ class Drone(Actor):
     lost: int = 0
     moved: bool = False
     spoke_at: int = 0
+    script: int = -1                # which lore.CUSTODIAN_SCRIPTS it is reciting this chase
+    line: int = 0                   # next line of it
