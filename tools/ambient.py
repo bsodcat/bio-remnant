@@ -21,6 +21,8 @@ Cues:
                 distant metal ticking as it cools, and now and then a dissonant swell
     hunted      something is in the ducts: a heartbeat, scraping in the walls, a tightening
                 minor-second cluster, sub pressure
+    chase       it has seen you: ~171 bpm drums, a 16th-note bass ostinato and a D-minor lead
+                with a Phrygian turn, in eight 8-bar sections (exactly 64 bars per loop)
     reactor     the self-destruct is armed: a pulsing D-minor bass ostinato, a ticking clock,
                 distant klaxon swells, rising noise
 """
@@ -342,7 +344,148 @@ def title(rng) -> np.ndarray:
     return master(reverb(buf, 7.0, rng, wet=0.55, damp_hz=4200, width=0.45), peak_db=-6.0)
 
 
-CUES = {"title": title, "quarantine": quarantine, "hunted": hunted, "reactor": reactor}
+# ---------------------------------------------------------------------- the chase
+def midi(m: float) -> float:
+    return 440.0 * 2 ** ((m - 69) / 12)
+
+
+def kick(rng) -> np.ndarray:
+    t = t_axis(int(0.32 * SR))
+    body = np.sin(2 * np.pi * np.cumsum(45 + 95 * np.exp(-t * 28)) / SR) * np.exp(-t * 9)
+    click = highpass(rng.standard_normal(len(t)), 2500) * np.exp(-t * 300) * 0.4
+    return body + click
+
+
+def snare(rng, tight: float = 1.0) -> np.ndarray:
+    t = t_axis(int(0.22 * SR))
+    tone = np.sin(2 * np.pi * 185 * t) * np.exp(-t * 30) * 0.6
+    rattle = bandpass(rng.standard_normal(len(t)), 1200, 7000) * np.exp(-t * 18 * tight)
+    return tone + rattle
+
+
+def hat(rng, open_: bool = False) -> np.ndarray:
+    t = t_axis(int((0.18 if open_ else 0.05) * SR))
+    n = highpass(rng.standard_normal(len(t)), 7000)
+    ring = np.sign(np.sin(2 * np.pi * 3170 * t)) * np.sign(np.sin(2 * np.pi * 4730 * t))   # metallic
+    return (n * 0.7 + highpass(ring, 5000) * 0.3) * np.exp(-t * (14 if open_ else 70))
+
+
+def tom(rng, f: float) -> np.ndarray:
+    t = t_axis(int(0.4 * SR))
+    return np.sin(2 * np.pi * np.cumsum(f * (1 + 0.6 * np.exp(-t * 20))) / SR) * np.exp(-t * 7) \
+        + bandpass(rng.standard_normal(len(t)), 200, 2000) * np.exp(-t * 40) * 0.2
+
+
+def bass_note(f: float, sec: float, rng, accent: float = 1.0) -> np.ndarray:
+    """A plucky, gritty bass: two detuned saws, the filter snapping shut after each pluck."""
+    t = t_axis(int(sec * SR))
+    raw = saw(f, len(t), rng) + saw(f * 1.006, len(t), rng) * 0.7 + np.sin(2 * np.pi * f / 2 * t) * 0.6
+    bright = lowpass(raw, 2200 * accent) * np.exp(-t * 22)
+    body = lowpass(raw, 320)
+    return (body * 0.7 + bright * 0.6) * env(len(t), 0.003, min(0.03, sec * 0.3))
+
+
+def lead_note(f: float, sec: float, rng, warm: bool = False) -> np.ndarray:
+    """The chase lead: detuned square + saw with a touch of vibrato - bright and urgent
+    (warm=True: a darker, cello-ish version for the low statement)."""
+    t = t_axis(int(sec * SR))
+    vib = 1 + 0.004 * np.clip(t / 0.25, 0, 1) * np.sin(2 * np.pi * 6 * t)
+    ph = np.cumsum(f * vib) / SR
+    sq = np.where((ph + rng.random()) % 1.0 < 0.5, 1.0, -1.0)
+    sw = 2 * ((ph * 1.004 + rng.random()) % 1.0) - 1
+    tone = lowpass(sq * 0.5 + sw * 0.6, 1600 if warm else 4200)
+    return tone * env(len(t), 0.008, min(0.06, sec * 0.4))
+
+
+def stab(freqs, sec: float, rng) -> np.ndarray:
+    """A short brassy chord hit on the off-beat."""
+    t = t_axis(int(sec * SR))
+    raw = sum(saw(f, len(t), rng) + saw(f * 1.005, len(t), rng) for f in freqs)
+    return lowpass(raw, 2600) * np.exp(-t * 9) * env(len(t), 0.004, 0.03)
+
+
+def chase(rng) -> np.ndarray:
+    """The Remnant has seen you. ~171 bpm (exactly 64 bars in the 90 s loop, so the groove loops
+    in time), D minor with a Phrygian-dominant turn (the C-sharp over A). Eight 8-bar sections:
+    drums + bass / + the lead / + stabs and 16th hats / tom breakdown / the lead low and dark /
+    full / harmonised lead / a snare roll that builds back into the top."""
+    n = int((LOOP + XF) * SR)
+    buf = np.zeros((n, 2))
+    beat = LOOP / 256
+    six = beat / 4
+    roots = [62, 62, 58, 58, 55, 55, 57, 57]                            # D D Bb Bb G G A A (MIDI)
+    third = [3, 3, 4, 4, 3, 3, 4, 4]                                    # minor / major chord thirds
+    bass_pat = [0, 0, 12, 0, 0, 12, 0, 0, 0, 0, 12, 0, 7, 0, 10, 12]  # 16ths, from the bar's root
+    melody = [  # (beat in the 8-bar phrase, length in beats, MIDI)
+        *[(i * .5, .5, m) for i, m in enumerate([74, 74, 81, 74, 82, 81, 77, 74])],
+        (4, 1, 75), (5, .5, 74), (5.5, .5, 72), (6, 1.5, 73), (7.5, .5, 69),
+        *[(8 + i * .5, .5, m) for i, m in enumerate([70, 74, 77, 82, 81, 77, 74, 77])],
+        (12, 1, 79), (13, .5, 77), (13.5, .5, 75), (14, 2, 74),
+        *[(16 + i * .5, .5, m) for i, m in enumerate([79, 79, 86, 79, 82, 81, 79, 77])],
+        (20, 1, 75), (21, .5, 74), (21.5, .5, 75), (22, 1, 77), (23, 1, 79),
+        *[(24 + i * .5, .5, m) for i, m in enumerate([81, 82, 81, 79, 77, 76, 73, 76])],
+        (28, 2, 81), (30, .5, 73), (30.5, .5, 74), (31, .5, 76), (31.5, .5, 77),
+    ]
+    scale_up = {69: 72, 70: 74, 72: 76, 73: 76, 74: 77, 75: 79, 76: 79, 77: 81, 79: 82, 81: 85,
+                82: 86, 86: 89}                                         # a diatonic third above
+    bars = int(np.ceil((LOOP + XF) / (4 * beat))) + 1
+    for bar in range(bars):
+        sec = (bar // 8) % 8                                             # which section
+        b8 = bar % 8
+        t0 = bar * 4 * beat
+        root = roots[b8]
+        drums = sec != 3
+        # ---- drums
+        if drums:
+            for k in (0, 1.5, 2, 3.5) if sec in (2, 5, 6) else (0, 1.5, 2.5):
+                place(buf, kick(rng), t0 + k * beat, 0.0, 0.9)
+            for k in (1, 3):
+                place(buf, snare(rng), t0 + k * beat, 0.05, 0.6)
+            step = six if sec in (2, 5, 6) else 2 * six
+            for i in range(int(4 * beat / step)):
+                place(buf, hat(rng, open_=(i * step / beat) % 2 == 1.5), t0 + i * step, 0.35,
+                      0.16 if i % 2 else 0.24)
+        else:                                                            # breakdown: toms + clanks
+            for i, f in enumerate((110, 110, 82, 98, 110, 82, 73, 82)):
+                place(buf, tom(rng, f), t0 + i * beat / 2, -0.3 + 0.6 * (i % 2), 0.45)
+            if b8 in (0, 4):
+                place(buf, metal_ping(rng.uniform(380, 520), 1.2, rng), t0, rng.uniform(-0.6, 0.6), 0.3)
+        if sec == 7 and b8 >= 6:                                         # snare roll into the top
+            for i in range(32):
+                place(buf, snare(rng, 1.6), t0 + (b8 - 6) * 0 + i * six / 2, 0.0, 0.2 + 0.4 * i / 32)
+        # ---- bass: 16th ostinato on the bar's root
+        for i, off in enumerate(bass_pat):
+            m = root - 12 + off
+            if off == 0 and i % 4 == 0 and b8 in (6, 7):
+                m = root - 12                                            # keep the A pedal solid
+            place(buf, bass_note(midi(m), six * 0.95, rng, accent=1.4 if i % 4 == 0 else 0.8),
+                  t0 + i * six, -0.05, 0.55 if i % 4 == 0 else 0.4)
+        # ---- stabs on the off-beats
+        if sec in (2, 5, 6):
+            chord = [midi(root), midi(root + third[b8]), midi(root + 7)]
+            for k in (0.5, 1.5, 2.5, 3.5):
+                place(buf, stab(chord, beat * 0.45, rng), t0 + k * beat, 0.4 if k % 2 else -0.4, 0.12)
+        # ---- the lead melody (once per 8-bar phrase, at the phrase's first bar)
+        if b8 == 0 and sec in (1, 2, 4, 5, 6):
+            shift = -12 if sec == 4 else 0
+            for b, length, m in melody:
+                note = lead_note(midi(m + shift), length * beat * 0.92, rng, warm=(sec == 4))
+                place(buf, note, t0 + b * beat, -0.2, 0.32)
+                if sec == 6:
+                    place(buf, lead_note(midi(scale_up.get(m, m + 3)), length * beat * 0.92, rng),
+                          t0 + b * beat, 0.3, 0.2)
+        # ---- a riser into each section change
+        if b8 == 7:
+            m = int(4 * beat * SR)
+            rise = highpass(rng.standard_normal(m), 1500) * np.linspace(0, 1, m) ** 3
+            place(buf, rise, t0, rng.uniform(-0.3, 0.3), 0.08)
+    # the lead gets a dotted-eighth echo, the room is small and hard
+    echo = ping_pong(buf, delay=beat * 0.75, feedback=0.22, repeats=3, damp_hz=3500)
+    buf = buf * 0.7 + echo * 0.3
+    return master(reverb(buf, 1.3, rng, wet=0.16, damp_hz=5000, width=0.5), peak_db=-1.0)
+
+
+CUES = {"title": title, "quarantine": quarantine, "hunted": hunted, "chase": chase, "reactor": reactor}
 
 
 def play(name: str) -> None:

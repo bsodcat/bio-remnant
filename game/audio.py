@@ -8,7 +8,8 @@ everything is a no-op.
 Music follows the situation (choose_music), crossfading between looping cues:
     menus           the title strings - and every 5 minutes, a minute of the reactor cue
     exploring       quarantine
-    being hunted    hunted (held for a while after the Remnant loses you)
+    it sees you     chase - drums and a racing lead, in fast (and for a few seconds after)
+    it lost you     hunted - the heartbeat, while it searches (held a while longer)
     reactor armed   reactor
     dead            fades out
 
@@ -33,7 +34,9 @@ FADE = 4.0                  # in-game crossfade, seconds
 MENU_FADE = 8.0             # the menu's slow fade between the title strings and the reactor
 MENU_TITLE = 300.0          # menus: 5 minutes of the title theme...
 MENU_REACTOR = 60.0         # ...then a minute of the reactor cue, then back
-HUNT_HOLD = 12.0            # keep the hunted cue this long after the hunt ends
+CHASE_FADE = 1.5            # the chase cue slams in
+CHASE_HOLD = 5.0            # keep the chase going this long after it loses sight of you
+HUNT_HOLD = 20.0            # then the hunted cue while it searches, this long
 HEARING = 32.0              # positional sounds fade out over this many cells
 
 
@@ -62,9 +65,13 @@ def choose_music(app, audio, dt: float) -> tuple[str | None, float]:
     from .ai import HUNT
     a = eng.alien
     if a.deck == eng.deck_letter and a.state == HUNT:
-        audio.hunt_hold = HUNT_HOLD
+        audio.chase_hold, audio.hunt_hold = CHASE_HOLD, HUNT_HOLD
+    elif audio.chase_hold > 0:
+        audio.chase_hold = max(0.0, audio.chase_hold - dt)
     else:
         audio.hunt_hold = max(0.0, audio.hunt_hold - dt)
+    if audio.chase_hold > 0:
+        return "chase", CHASE_FADE
     return ("hunted" if audio.hunt_hold > 0 else "quarantine"), FADE
 
 
@@ -88,6 +95,7 @@ class Audio(NullAudio):
         self.current = "?"
         self.menu_clock = 0.0
         self.hunt_hold = 0.0
+        self.chase_hold = 0.0
         self.last: dict = {}               # effect -> time last played (no machine-gunning)
         try:
             import tcod.sdl.audio

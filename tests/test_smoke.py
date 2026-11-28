@@ -448,7 +448,7 @@ class UITests(unittest.TestCase):
         self.assertGreater(len(names), 30)
         missing = [n for n in sorted(names) if not (root / "audio" / "sfx" / f"{n}.wav").exists()]
         self.assertEqual(missing, [])
-        for cue in ("title", "quarantine", "hunted", "reactor"):
+        for cue in ("title", "quarantine", "hunted", "chase", "reactor"):
             x = A.load_wav(root / "audio" / "music" / f"{cue}.wav")
             self.assertEqual(x.shape[1], 2)
             self.assertAlmostEqual(len(x) / A.RATE, 90.0, delta=0.1)
@@ -461,6 +461,7 @@ class UITests(unittest.TestCase):
         class Fake:                       # the state choose_music keeps on the Audio object
             menu_clock = 0.0
             hunt_hold = 0.0
+            chase_hold = 0.0
 
         au = Fake()
         self.app.engine = None
@@ -472,10 +473,12 @@ class UITests(unittest.TestCase):
         self.assertEqual(A.choose_music(self.app, au, 0.1)[0], "quarantine")
         self.assertEqual(au.menu_clock, 0.0)                                   # restarts next visit
         e.alien.deck, e.alien.state = e.deck_letter, HUNT
-        self.assertEqual(A.choose_music(self.app, au, 0.1)[0], "hunted")
-        e.alien.state = "roam"
-        self.assertEqual(A.choose_music(self.app, au, 5.0)[0], "hunted")       # held after the hunt
-        self.assertEqual(A.choose_music(self.app, au, 8.0)[0], "quarantine")
+        self.assertEqual(A.choose_music(self.app, au, 0.1), ("chase", A.CHASE_FADE))   # it sees you
+        e.alien.state = "search"
+        self.assertEqual(A.choose_music(self.app, au, 3.0)[0], "chase")        # a few seconds more
+        self.assertEqual(A.choose_music(self.app, au, 3.0)[0], "hunted")       # then it's searching
+        self.assertEqual(A.choose_music(self.app, au, 15.0)[0], "hunted")
+        self.assertEqual(A.choose_music(self.app, au, 6.0)[0], "quarantine")   # lost it
         e.flags["armed_at"] = e.time
         self.assertEqual(A.choose_music(self.app, au, 0.1)[0], "reactor")
         e.dead = "test"
