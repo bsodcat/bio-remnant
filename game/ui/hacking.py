@@ -192,7 +192,7 @@ class LatticeHack(State):
             col = C.GOOD if self.outcome.startswith("LOCK") else C.BAD
             msg = f"  {self.outcome}  "
             console.print(x + (w - len(msg)) // 2, y + h - 4, msg, fg=C.BLACK, bg=col)
-        console.print(x + 3, y + h - 2, "click / arrows+Enter · rows drift · Esc abort · TIME IS RUNNING",
+        console.print(x + 3, y + h - 2, "click / arrows+Enter · rows drift · Esc abort",
                       fg=C.UI_DIM)
 
 
@@ -283,7 +283,7 @@ class CipherHack(State):
         box(console, x, y, w, h, "SPLICER // CIPHER BYPASS", fg=C.TERM_HI, bg=C.TERM_BG, title_fg=C.TERM_HI)
         console.print(x + 3, y + 2, f"Crack the {self.LENGTH}-digit handshake (digits 0-5).", fg=C.TERM_FG,
                       bg=C.TERM_BG)
-        console.print(x + 3, y + 3, "● right digit, right place   ○ right digit, wrong place", fg=C.TERM_DIM,
+        console.print(x + 3, y + 3, "● right digit, right place  ○ right digit only", fg=C.TERM_DIM,
                       bg=C.TERM_BG)
         for i, (guess, exact, near) in enumerate(self.history):
             console.print(x + 5, y + 5 + i, " ".join(guess), fg=C.TERM_HI, bg=C.TERM_BG)
