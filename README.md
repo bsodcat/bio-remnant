@@ -10,6 +10,15 @@ locked-down ship, arm the reactor's self-destruct, and reach the shuttle before 
 
 **Windows:** download `bio-remnant.exe` from the [latest release](../../releases/latest) and run it.
 
+**Linux (x64):** download `bio-remnant-linux-x64.tar.gz` from the [latest release](../../releases/latest), then:
+
+```
+tar -xzf bio-remnant-linux-x64.tar.gz
+./bio-remnant
+```
+
+It's built on Ubuntu 24.04, so older distributions may not run it.
+
 ## In motion
 
 | | |
