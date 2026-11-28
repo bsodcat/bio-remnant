@@ -19,6 +19,8 @@ tar -xzf bio-remnant-linux-x64.tar.gz
 
 It's built on Ubuntu 24.04, so older distributions may not run it.
 
+**Mac (untested):** from the [latest release](../../releases/latest), download `bio-remnant-mac-apple-silicon.zip` (M1 or newer) or `bio-remnant-mac-intel.zip`, unzip it and open `bio-remnant.app`. The app isn't notarized, so if macOS blocks it, go to **System Settings > Privacy & Security > Open Anyway**. If you try it, please [say how it went](../../issues).
+
 ## In motion
 
 | | |
