@@ -287,9 +287,12 @@ class UITests(unittest.TestCase):
         self.app.push(HelpScreen(self.app))
         self.send(ev_key(K.PAGEDOWN), ev_key(K.ESCAPE))
         self.app.push(NewGameScreen(self.app, self.app.top.backdrop))
+        self.app.top.seed = "1234"            # fixed ship (typing 4 below makes it 12344), so the
+        #                                       clicks further down always land on the same tiles
         self.send(ev_key(K.RIGHT), ev_key(K.DOWN), ev_key(K.N4), ev_key(K.DOWN), ev_key(K.DOWN))
         self.send(ev_key(K.RETURN))     # BEGIN -> intro
         self.assertIsNotNone(self.app.engine)
+        self.assertEqual(self.app.engine.seed, 12344)
         self.send(ev_key(K.SPACE), ev_key(K.SPACE))
         self.assertIsInstance(self.app.top, G.GameScreen)
         e = self.app.engine
