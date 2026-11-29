@@ -20,6 +20,7 @@ Sound effects come from two places:
 """
 from __future__ import annotations
 
+import atexit
 import math
 import time
 import wave
@@ -82,6 +83,9 @@ class NullAudio:
     def play(self, name: str, pan: float = 0.0, gain: float = 1.0) -> None:
         pass
 
+    def close(self) -> None:
+        pass
+
     def update(self, dt: float, app) -> None:
         if app.engine is not None:
             getattr(app.engine, "fx", []).clear()
@@ -103,9 +107,24 @@ class Audio(NullAudio):
                 warnings.simplefilter("ignore")
                 device = tcod.sdl.audio.get_default_playback().open()           # tcod: SDL audio
                 self.mixer = tcod.sdl.audio.BasicMixer(device, frequency=RATE, channels=2)
+            self.device = device
             self.ok = True
+            atexit.register(self.close)     # or the process never ends: see close()
         except Exception:                  # no audio device: stay silent
             self.ok = False
+
+    def close(self) -> None:
+        """Stop the mixer before Python shuts down. The mixer is a Python callback on SDL's
+        audio thread; left running, the process hangs after the window closes, still holding
+        its audio session."""
+        if not self.ok:
+            return
+        self.ok = False
+        try:
+            self.mixer.close()
+            self.device.close()
+        except Exception:
+            pass
 
     def sound(self, kind: str, name: str):
         key = (kind, name)
