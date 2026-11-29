@@ -16,6 +16,8 @@ import tcod
 import tcod.event
 from tcod.event import KeySym
 
+from .. import hints
+from .scroll import marquee
 from .. import colors as C
 from .. import render as R
 from .base import (CANCEL_KEYS, CONFIRM_KEYS, DIGIT_KEYS, DOWN_KEYS, LEFT_KEYS, RIGHT_KEYS, UP_KEYS, Button,
@@ -223,7 +225,7 @@ class ConduitPuzzle(State):
                     console.print(mx - 2, my, "══", fg=col, bg=bg)
         if self.done:
             console.print(x + 3, y + h - 3, "  BREAKER RESTORED  ", fg=C.BLACK, bg=C.GOOD)
-        console.print(x + 3, y + h - 2, "click rotate · right-click back · arrows+Enter · Esc leave", fg=C.UI_DIM)
+        console.print(x + 3, y + h - 2, hints.pick("click rotate · right-click back · arrows+Enter · Esc leave", "D-pad choose · A rotate · X back · B leave"), fg=C.UI_DIM)
 
 
 class RewirePanel(State):
@@ -311,8 +313,8 @@ class RewirePanel(State):
         for i, line in enumerate(wrap(note, w - 6)):
             console.print(x + 3, y + 6 + len(d.systems) + i, line, fg=C.UI_DIM)
         if self.msg:
-            console.print(x + 3, y + h - 4, self.msg[: w - 6], fg=C.WARN)
-        console.print(x + 3, y + h - 2, "Enter/click toggle · Esc close · ship time is running", fg=C.UI_DIM)
+            console.print(x + 3, y + h - 4, marquee(self.msg, w - 6), fg=C.WARN)
+        console.print(x + 3, y + h - 2, hints.pick("Enter/click toggle · Esc close · ship time is running", "A toggle · B close · ship time is running"), fg=C.UI_DIM)
 
 
 class KeypadScreen(State):
@@ -401,7 +403,7 @@ class KeypadScreen(State):
         x, y = (R.VIEW_W - w) // 2, (R.SCREEN_H - h) // 2
         red = self.target == "reactor"
         box(console, x, y, w, h, "KEYPAD" if not red else "REACTOR CONTROL", fg=C.RED if red else C.VIOLET)
-        console.print(x + 3, y + 2, self.label[: w - 6], fg=C.UI_TEXT)
+        console.print(x + 3, y + 2, marquee(self.label, w - 6), fg=C.UI_TEXT)
         shown = " ".join(self.entry.ljust(4, "_"))
         col = C.GOOD if self.status == "ACCEPTED" else C.BAD if self.status == "DENIED" and \
             self.app.t - self.status_t < 0.8 else (120, 255, 160)
@@ -415,4 +417,4 @@ class KeypadScreen(State):
         hint = known.get("Reactor override" if red else self.target.label)
         if hint:
             console.print(x + 3, y + h - 3, f"datapad: {hint}", fg=C.UI_DIM)
-        console.print(x + 3, y + h - 2, "digits · Enter · Esc", fg=C.UI_DIM)
+        console.print(x + 3, y + h - 2, hints.pick("digits · Enter · Esc", "A press · X del · B exit"), fg=C.UI_DIM)

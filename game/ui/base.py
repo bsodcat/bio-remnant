@@ -22,6 +22,7 @@ import tcod.event
 from tcod.event import KeySym, Modifier
 
 from .. import colors as C
+from .scroll import marquee
 
 # ---------------------------------------------------------------------- keys
 
@@ -77,7 +78,7 @@ def box(console: tcod.console.Console, x: int, y: int, w: int, h: int, title: st
     console.draw_frame(x, y, w, h, clear=clear, fg=fg, bg=bg, decoration=deco)
     if title:
         t = f" {title} "
-        console.print(x + 2, y, t[: w - 4], fg=title_fg, bg=bg)
+        console.print(x + 2, y, marquee(t, w - 4), fg=title_fg, bg=bg)
 
 
 def shade(console: tcod.console.Console, k: float = 0.45) -> None:
@@ -267,7 +268,7 @@ class MenuList:
         if not (row.right.startswith("◄") and row.right.endswith("►")):
             return None
         x, _, w, _ = self.rect
-        left = x + w - len(row.right)              # where '◄' is drawn
+        left = x + w - len(self.fit_right(row.right, w))     # where '◄' is drawn
         self.cursor = i
         if left <= pos[0] <= left + 1:
             return row.key, -1
@@ -315,6 +316,16 @@ class MenuList:
                 self.scroll = max(0, min(max(0, len(self.rows) - self.rect[3]), self.scroll + wheel_lines(event)))
         return None
 
+    @staticmethod
+    def fit_right(right: str, w: int) -> str:
+        """A row's value, at most 3/5 of the row; arrows stay put while the middle scrolls."""
+        room = max(8, w * 3 // 5)
+        if len(right) <= room:
+            return right
+        if right.startswith("◄") and right.endswith("►"):
+            return "◄ " + marquee(right[1:-1].strip(), room - 4) + " ►"
+        return marquee(right, room)
+
     def draw(self, console, x: int, y: int, w: int, h: int, *, fg=C.UI_TEXT, sel_fg=C.UI_SELECT_FG,
              sel_bg=C.UI_SELECT_BG, dim=C.UI_DISABLED, marker: str = "►") -> None:
         self.rect = (x, y, w, h)
@@ -331,10 +342,12 @@ class MenuList:
             bg = sel_bg if sel and row.enabled else None
             if bg:
                 console.draw_rect(x, y + row_i, w, 1, ord(" "), bg=bg)
-            label = (marker + " " if sel and row.enabled else "  ") + row.label
-            console.print(x, y + row_i, label[: w - len(row.right) - 1], fg=sel_fg if sel and row.enabled else col, bg=bg)
-            if row.right:
-                console.print(x + w - len(row.right), y + row_i, row.right,
+            right = self.fit_right(row.right, w)
+            room = w - len(right) - 1 - 2                       # 2: the marker column
+            label = (marker + " " if sel and row.enabled else "  ") + marquee(row.label, room)
+            console.print(x, y + row_i, label, fg=sel_fg if sel and row.enabled else col, bg=bg)
+            if right:
+                console.print(x + w - len(right), y + row_i, right,
                               fg=sel_fg if sel and row.enabled else col, bg=bg)
         if len(self.rows) > h:
             scrollbar(console, x + w, y, h, self.scroll, len(self.rows))
@@ -469,6 +482,7 @@ class App:
         self.stack: list[State] = []
         self.running = True
         self.engine = None
+        self.pad = None                     # gamepad.Gamepad (main.py)
         self.mouse: tuple[int, int] = (-1, -1)
         self.t = 0.0
         self.shake = 0.0

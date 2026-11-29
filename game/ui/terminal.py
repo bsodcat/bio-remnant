@@ -13,6 +13,7 @@ import tcod
 import tcod.event
 from tcod.event import KeySym
 
+from .. import hints
 from .. import colors as C
 from .. import render as R
 from .base import CANCEL_KEYS, MenuList, Row, State, TextView, box, mouse_pos, shade
@@ -51,7 +52,7 @@ class TerminalScreen(State):
                 rows.append(Row("(you need a splicer to bypass)", ("none",), enabled=False))
         else:
             for i, (title, _) in enumerate(term.entries):
-                rows.append(Row(title[:44], ("entry", i)))
+                rows.append(Row(title, ("entry", i)))
             for i, (label, _, _) in enumerate(term.commands):
                 rows.append(Row("> " + label, ("cmd", i), fg=C.TERM_HI))
         rows.append(Row("Log off", ("exit",)))
@@ -128,7 +129,7 @@ class TerminalScreen(State):
                     "This terminal is password protected. A signal splicer can brute-force the "
                     "handshake - four symbols, a few attempts, and a lockout if you botch it.")
         if key[0] == "cmd":
-            return "Press Enter to run this command."
+            return hints.pick("Press Enter to run this command.", "Press A to run this command.")
         return "Log off and step away from the terminal."
 
     def on_draw(self, console) -> None:
@@ -142,7 +143,7 @@ class TerminalScreen(State):
         for i in range(h - 4):
             console.print(x + 50, y + 2 + i, "│", fg=C.TERM_DIM, bg=C.TERM_BG)
         cur = self.menu.current.key if self.menu.current else None
-        key = (cur, self.output)
+        key = (cur, self.output, hints.pad_active())
         if key != self.shown:
             self.view.set(self.text(), w - 56)
             self.shown = key
@@ -151,8 +152,9 @@ class TerminalScreen(State):
         self.view.draw(console, x + 52, y + 3, w - 56, h - 6, fg=C.TERM_FG, chars=chars)
         if int(self.app.t * 2) % 2:
             console.print(x + 52, y + h - 3, "█", fg=C.TERM_FG, bg=C.TERM_BG)
-        console.print(x + 2, y + h - 2, "↑↓/mouse select · Enter open · wheel scroll · Esc log off · "
-                                        "ship time is running", fg=C.TERM_DIM, bg=C.TERM_BG)
+        console.print(x + 2, y + h - 2, hints.pick("↑↓/mouse select · Enter open · wheel scroll · Esc log off · ",
+                                              "D-pad select · A open · right stick scroll · B log off · ")
+                                   + "ship time is running", fg=C.TERM_DIM, bg=C.TERM_BG)
         # CRT scanlines + a faint roll bar, straight onto the console's colour arrays
         if self.app.settings.flicker:
             rgb = console.rgb[x + 1:x + w - 1, y + 1:y + h - 1]

@@ -15,6 +15,8 @@ import tcod.event
 import tcod.noise
 from tcod.event import KeySym
 
+from .. import hints
+from .scroll import marquee
 from .. import NAME, __version__
 from .. import colors as C
 from .. import display, save
@@ -52,6 +54,8 @@ HELP = """{h|BIO-REMNANT — HOW TO SURVIVE}
 
 You are the last living crew member aboard the {p|DSV CALDERA VANE}. Something the company pulled out of a ruin on Kessra IV is loose on the ship. {d|You cannot kill it.} You can {g|hide} from it, {g|fool} it, and - if you are very lucky - {g|blow the ship up underneath it}.
 
+{g|Playing with a controller? See CONTROLLER below.}
+
 {h|GOAL}
   1. Get out of {p|quarantine (Deck B)}. Find the {i|splicer} and the {i|motion tracker}.
   2. Find keycards: {i|amber}, then {i|red} (command level).
@@ -67,6 +71,7 @@ You are the last living crew member aboard the {p|DSV CALDERA VANE}. Something t
   {k|C}                         crouch / stand. Crouched you're {g|quieter} and {g|harder to see},
                             and you can crawl under desks
   {k|Space . numpad-5}          wait a second and {g|listen}
+  {k|Z}                         skip 10 seconds (stops if anything happens)
   {k|Mouse left-click}          walk there (or use the thing if you're next to it)
   {k|Mouse right-click}         context menu: sneak there, throw here, examine...
 
@@ -221,6 +226,7 @@ def logo_parts(x0: int) -> tuple:
 
 FOOTER_LEFT = f"{NAME} v{__version__}  ·  python-tcod {tcod.__version__}"
 FOOTER_RIGHT = "mouse or arrows · Enter select · Esc quit"
+FOOTER_PAD = "D-pad or left stick · A select"
 MENU_W, MENU_Y = 40, 16
 RESET_AFTER = 300.0     # seconds with no clicks before a knocked-about title tidies itself up
 RESET_FADE = 1.5        # seconds to fade out, and again to fade back in
@@ -262,6 +268,7 @@ class TitleScreen(State):
 
     def make_field(self) -> drift.Field:
         """The logo, subtitle and footer lines, as things you can shove into space."""
+        self.footer_pad = hints.pad_active()
         W, H = display.SCREEN_W, display.SCREEN_H
         lw = logo_width()
         lx = (W - lw) // 2
@@ -270,12 +277,14 @@ class TitleScreen(State):
                        lambda con, x, y, t: draw_logo_letters(con, x, y, t, wave_x0=lx), logo_parts(lx)),
             drift.text_body("subtitle", (W - len(SUBTITLE)) // 2, 12, SUBTITLE, SUBTITLE_FG),
             drift.text_body("footer-left", 2, H - 2, FOOTER_LEFT, C.UI_DIM),
-            drift.text_body("footer-right", W - 44, H - 2, FOOTER_RIGHT, C.UI_DIM),
+            drift.text_body("footer-right", W - 44, H - 2, hints.pick(FOOTER_RIGHT, FOOTER_PAD), C.UI_DIM),
         ]
         return drift.Field(bodies, W, H, avoid=self.menu_box(),
                            sound=lambda *a, **k: self.app.audio.play(*a, **k))
 
     def update(self, dt: float) -> None:
+        if hints.pad_active() != self.footer_pad and not self.field.touched:
+            self.field = self.make_field()            # the footer names the other device
         self.field.avoid = self.menu_box()            # a Continue row can come and go
         self.field.step(dt)
         # left knocked about for ~5 minutes: fade out, put it all back, fade in
@@ -410,39 +419,80 @@ class NewGameScreen(State):
         for i, line in enumerate(wrap(DIFF_TEXT[diff], w - 8)):
             console.print(x + 4, 24 + i, line, fg=C.UI_DIM)
         console.print(x + 4, 31, "The seed decides the ship's layout, crew, and codes.", fg=C.UI_DIM)
-        console.print(x + 4, 32, "←→ / ◄ ► difficulty · type digits on the seed row", fg=C.UI_DIM)
+        console.print(x + 4, 32, hints.pick("←→ / ◄ ► difficulty · type digits on the seed row", "D-pad ←→ difficulty · A on random for a new seed"), fg=C.UI_DIM)
 
 
 class OptionsScreen(State):
-    def __init__(self, app, overlay: bool = False, backdrop=None):
+    """A list of categories; choosing one shows its settings, Esc goes back to the list."""
+    CATEGORIES = {"display": "Display", "effects": "Effects", "audio": "Audio",
+                  "gameplay": "Gameplay", "controller": "Controller"}
+
+    def __init__(self, app, overlay: bool = False, backdrop=None, category: str | None = None):
         super().__init__(app)
         self.overlay = overlay
         self.opaque = not overlay
         self.backdrop = backdrop
+        self.category = category
         self.build()
 
-    def build(self) -> None:
+    def rows(self) -> list[Row]:
         s = self.app.settings
         onoff = lambda v: "◄  ON ►" if v else "◄ off ►"     # same width, so the arrows line up
-        rows = [Row("Fullscreen  (F11)", "fullscreen", right=onoff(s.fullscreen)),
-                Row("Font  (Enter: list)", "font", right=f"◄ {s.font} ►"),
-                Row("Font size" if not self.fonts.info.bitmap else "Font zoom", "font_size",
-                    right=f"◄ {self.fonts.size_label()} ►"),
-                Row("Music volume", "music_volume", right=f"◄ {s.music_volume:>3}% ►"),
-                Row("Sound effects volume", "sfx_volume", right=f"◄ {s.sfx_volume:>3}% ►"),
-                Row("Pixel-perfect scaling", "pixel_perfect", right=onoff(s.pixel_perfect)),
-                Row("CRT shader (Royale-style)", "crt", right=onoff(s.crt)),
-                Row("Start maximised", "maximized", right=onoff(s.maximized)),
-                Row("Light flicker & CRT effects", "flicker", right=onoff(s.flicker)),
-                Row("Screen shake", "screen_shake", right=onoff(s.screen_shake)),
-                Row("Self-destruct flashing", "alarm_flash", right=onoff(s.alarm_flash)),
-                Row("Map tooltips", "tooltips", right=onoff(s.tooltips)),
-                Row("Auto-walk stops on danger", "autowalk_stop", right=onoff(s.autowalk_stop)),
-                Row("Back", "back")]
+        name = self.pad_name()
+        self._pad_hints = hints.pad_active()
+        if self.category is None:
+            return [Row(label, "cat:" + key, right=name if key == "controller" else "►")
+                    for key, label in self.CATEGORIES.items()] + [Row("Back", "back")]
+        if self.category == "display":
+            rows = [Row(hints.pick("Fullscreen  (F11)", "Fullscreen"), "fullscreen", right=onoff(s.fullscreen)),
+                    Row(hints.pick("Font  (Enter: list)", "Font  (A: list)"), "font", right=f"◄ {s.font} ►"),
+                    Row("Font size" if not self.fonts.info.bitmap else "Font zoom", "font_size",
+                        right=f"◄ {self.fonts.size_label()} ►"),
+                    Row("Pixel-perfect scaling", "pixel_perfect", right=onoff(s.pixel_perfect)),
+                    Row("CRT shader (Royale-style)", "crt", right=onoff(s.crt)),
+                    Row("Start maximised", "maximized", right=onoff(s.maximized))]
+        elif self.category == "effects":
+            rows = [Row("Light flicker & CRT effects", "flicker", right=onoff(s.flicker)),
+                    Row("Screen shake", "screen_shake", right=onoff(s.screen_shake)),
+                    Row("Self-destruct flashing", "alarm_flash", right=onoff(s.alarm_flash))]
+        elif self.category == "audio":
+            rows = [Row("Music volume", "music_volume", right=f"◄ {s.music_volume:>3}% ►"),
+                    Row("Sound effects volume", "sfx_volume", right=f"◄ {s.sfx_volume:>3}% ►")]
+        elif self.category == "gameplay":
+            rows = [Row("Map tooltips", "tooltips", right=onoff(s.tooltips)),
+                    Row("Auto-walk stops on danger", "autowalk_stop", right=onoff(s.autowalk_stop))]
+        else:
+            rows = [Row("Controller", "pad_name", enabled=False, right=name),
+                    Row("Controller buttons...", "pad_binds")]
+        return rows + [Row("Back", "back")]
+
+    def build(self) -> None:
         cur = getattr(self, "menu", None)
-        self.menu = MenuList(rows)
+        self.menu = MenuList(self.rows())
         if cur:
             self.menu.cursor = cur.cursor
+
+    def open(self, category: str | None) -> None:
+        """Show a category, or (None) the list of them with the one just left highlighted."""
+        left, self.category = self.category, category
+        self.menu = MenuList(self.rows())
+        if category is None and left:
+            self.menu.cursor = list(self.CATEGORIES).index(left)
+
+    def back(self) -> None:
+        if self.category is None:
+            self.close()
+        else:
+            self.app.audio.play("ui_back")
+            self.open(None)
+
+    def pad_name(self) -> str:
+        names = self.app.pad.names() if self.app.pad else []
+        self._pads_seen = names
+        if not names:
+            return "none detected"
+        more = f"  +{len(names) - 1}" if len(names) > 1 else ""
+        return names[0] + more
 
     @property
     def fonts(self) -> F.FontManager:
@@ -450,6 +500,15 @@ class OptionsScreen(State):
 
     def change(self, key: str, by: int = 1, enter: bool = False) -> None:
         s = self.app.settings
+        if key.startswith("cat:"):
+            if enter:
+                self.open(key[4:])
+            return
+        if key == "pad_binds":
+            if enter:
+                from .padscreens import BindingsScreen
+                self.app.push(BindingsScreen(self.app))
+            return
         if key == "font" and enter:
             self.app.push(FontPickerScreen(self.app))
             return
@@ -486,7 +545,7 @@ class OptionsScreen(State):
     def on_event(self, event) -> None:
         if isinstance(event, tcod.event.KeyDown):
             if event.sym in CANCEL_KEYS:
-                self.close()
+                self.back()
                 return
             cur = self.menu.current.key if self.menu.current else None
             if cur and cur != "back" and event.sym in LEFT_KEYS | RIGHT_KEYS:
@@ -498,13 +557,16 @@ class OptionsScreen(State):
             return
         key = self.menu.handle(event)
         if key == "back":
-            self.close()
+            self.back()
         elif key:
             self.change(key, enter=True)
 
     def update(self, dt: float) -> None:
         if getattr(self, "_font_seen", None) is not self.app.fonts:   # changed in the font list
             self._font_seen = self.app.fonts
+            self.build()
+        if self.app.pad and self.app.pad.names() != self._pads_seen \
+                or hints.pad_active() != self._pad_hints:              # (un)plugged, or other device
             self.build()
 
     def on_draw(self, console) -> None:
@@ -514,14 +576,15 @@ class OptionsScreen(State):
             self.backdrop.draw(console, self.app.t, current_fonts(self.app).tileset, self.app.sprites)
         else:
             console.clear()
-        w, h = 64, 21
+        w, h = 64, 13                                       # the same for every category
         x, y = (console.width - w) // 2, (console.height - h) // 2
-        box(console, x, y, w, h, "OPTIONS", bg=(4, 8, 10))
+        heading = f"OPTIONS — {self.CATEGORIES[self.category].upper()}" if self.category else "OPTIONS"
+        box(console, x, y, w, h, heading, bg=(4, 8, 10))
         self.menu.draw(console, x + 3, y + 2, w - 6, len(self.menu.rows))
         err = self.fonts.error
         if err:
-            console.print(x + 3, y + h - 3, err[: w - 6], fg=C.WARN)
-        console.print(x + 3, y + h - 2, "Enter/click toggle · ←→ or ◄ ► change · Esc back", fg=C.UI_DIM)
+            console.print(x + 3, y + h - 3, marquee(err, w - 6), fg=C.WARN)
+        console.print(x + 3, y + h - 2, hints.pick("Enter/click choose · ←→ or ◄ ► change · Esc back", "A choose · D-pad ←→ change · B back"), fg=C.UI_DIM)
 
 
 def current_fonts(app) -> F.FontManager:
@@ -606,14 +669,14 @@ class FontPickerScreen(State):
         self.menu.draw(console, x + 3, y + 2, w - 7, h - 10)
         fm = current_fonts(self.app)
         cw, ch = fm.cell
-        console.print(x + 3, y + h - 7, f"{fm.face}  ·  {cw}x{ch} cells"[: w - 6], fg=C.UI_TITLE)
+        console.print(x + 3, y + h - 7, marquee(f"{fm.face}  ·  {cw}x{ch} cells", w - 6), fg=C.UI_TITLE)
         for i, line in enumerate(FONT_SAMPLE):
             console.print(x + 3, y + h - 6 + i, line[: w - 6], fg=C.UI_TEXT)
         if fm.error:
-            console.print(x + 3, y + h - 4, fm.error[: w - 6], fg=C.WARN)
-        console.print(x + 3, y + h - 3, "Drop .ttf .fon .bdf .png fonts in the fonts folder"[: w - 6],
+            console.print(x + 3, y + h - 4, marquee(fm.error, w - 6), fg=C.WARN)
+        console.print(x + 3, y + h - 3, marquee("Drop .ttf .fon .bdf .png fonts in the fonts folder", w - 6),
                       fg=C.UI_DIM)
-        console.print(x + 3, y + h - 2, "↑↓ preview · Enter keep · Esc cancel", fg=C.UI_DIM)
+        console.print(x + 3, y + h - 2, hints.pick("↑↓ preview · Enter keep · Esc cancel", "D-pad preview · A keep · B cancel"), fg=C.UI_DIM)
 
 
 class AboutScreen(State):
@@ -657,15 +720,15 @@ class AboutScreen(State):
         self.view.draw(console, x + 3, y + 2, w - 7, h - rows - 6)
         self.menu.draw(console, x + 3, y + h - rows - 3, 40, rows)
         if self.status:
-            console.print(x + 46, y + h - rows - 3, self.status[: w - 49], fg=C.UI_DIM)
-        console.print(x + 3, y + h - 2, "Enter/click open link · Esc back", fg=C.UI_DIM)
+            console.print(x + 46, y + h - rows - 3, marquee(self.status, w - 49), fg=C.UI_DIM)
+        console.print(x + 3, y + h - 2, hints.pick("Enter/click open link · Esc back", "A open link · right stick scroll · B back"), fg=C.UI_DIM)
 
 
 class HelpScreen(State):
     def __init__(self, app, overlay: bool = False):
         super().__init__(app)
         self.view = TextView(rich=True)
-        self.view.set(HELP, 100)
+        self.view.set(HELP.replace("{h|STEALTH}", hints.help_section(app.settings) + "\n{h|STEALTH}"), 100)
         self.overlay = overlay
 
     def on_event(self, event) -> None:
@@ -683,7 +746,7 @@ class HelpScreen(State):
         x, y = (console.width - w) // 2, 1
         box(console, x, y, w, h, "HOW TO PLAY")
         self.view.draw(console, x + 3, y + 2, w - 7, h - 5)
-        console.print(x + 3, y + h - 2, "wheel / ↑↓ / PgUp PgDn scroll · Esc close", fg=C.UI_DIM)
+        console.print(x + 3, y + h - 2, hints.pick("wheel / ↑↓ / PgUp PgDn scroll · Esc close", "D-pad or right stick scroll · B close"), fg=C.UI_DIM)
         # colour key for the highlights
         from .base import TAG_COLOURS
         legend = [("keys", "k"), ("danger", "d"), ("helps you", "g"), ("items", "i"), ("meters", "s"),

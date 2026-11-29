@@ -17,10 +17,12 @@ import math
 import numpy as np
 
 from . import colors as C
+from . import hints
 from . import tiles as T
 from .entities import AWAY
 from .items import ITEMS, QUICK_SLOTS
 from .ui.base import bar, box, wrap
+from .ui.scroll import marquee, window
 
 SCREEN_W, SCREEN_H = 150, 50
 VIEW_X, VIEW_Y, VIEW_W, VIEW_H = 0, 1, 120, 38
@@ -29,6 +31,7 @@ HUD_X, HUD_W = 120, 30
 
 RADAR_W, RADAR_H = 28, 11
 SHROUD = np.array((ord(" "), (0, 0, 0), (0, 0, 0)), dtype=T.graphic_dt)
+CROUCH_SHADE = 0.45     # how bright the @ stays while crouched
 
 
 def camera(engine) -> tuple[int, int]:
@@ -160,6 +163,8 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None) -> None
         col = C.PLAYER if not p.in_vent else (190, 160, 255)
         if engine.flags["armed_at"] is not None and alarm_flash and int(t * 4) % 2:
             col = (255, 220, 220)
+        if p.crouched and not p.in_vent:                    # low and in shadow
+            col = tuple(int(v * CROUCH_SHADE) for v in col)
         put(console, engine, p.x, p.y, "@", col)
 
     draw_ripples(console, engine, t)
@@ -209,8 +214,8 @@ def draw_topbar(console, engine, t: float, alarm_flash: bool = True) -> None:
     console.draw_rect(0, 0, SCREEN_W, 1, ord(" "), bg=(12, 20, 22))
     d, p = engine.deck, engine.player
     left = f" BIO-REMNANT │ DECK {d.letter} · {d.name.upper()} │ {d.place_name(p.x, p.y)}"
-    console.print(0, 0, left[:90], fg=C.UI_TEXT, bg=(12, 20, 22))
-    right = f"SHIP TIME {engine.clock()} │ F1 help  Esc menu "
+    keys = hints.pick("F1 help  Esc menu", f"{hints.button('wheel')} menu  Start pause")
+    right = f"SHIP TIME {engine.clock()} │ {keys} "
     left_t = engine.countdown_left()
     if left_t is not None:
         s = left_t // 10
@@ -220,19 +225,22 @@ def draw_topbar(console, engine, t: float, alarm_flash: bool = True) -> None:
                       bg=(90, 0, 0) if flash else (30, 0, 0))
     else:
         console.print(SCREEN_W - len(right), 0, right, fg=C.UI_DIM, bg=(12, 20, 22))
+    head = " BIO-REMNANT │ "
+    console.print(0, 0, head + marquee(left[len(head):], SCREEN_W - len(right) - len(head) - 1),
+                  fg=C.UI_TEXT, bg=(12, 20, 22))
 
 
 def log_lines(engine, width: int) -> list[tuple[str, tuple, int]]:
     out = []
     for m in engine.messages:
-        for i, line in enumerate(wrap(m.full, width)):
+        for i, line in enumerate(wrap(hints.fill(m.full), width)):
             out.append((line if i == 0 else "  " + line, m.fg, m.tick))
     return out
 
 
 def draw_log(console, engine, scroll: int) -> int:
     """Returns the clamped scroll (lines back from the newest)."""
-    box(console, 0, LOG_Y, VIEW_W, LOG_H, "LOG" + ("  ▲ scrolled - wheel down" if scroll else ""), deco="╠═╣║ ║╚═╝")
+    box(console, 0, LOG_Y, VIEW_W, LOG_H, "LOG" + (hints.pick("  ▲ scrolled - wheel down", "  ▲ scrolled - right stick down") if scroll else ""), deco="╠═╣║ ║╚═╝")
     inner = LOG_H - 2
     lines = log_lines(engine, VIEW_W - 4)
     scroll = max(0, min(scroll, max(0, len(lines) - inner)))
@@ -290,7 +298,7 @@ def draw_hud(console, engine, t: float, hot_slot: int | None = None, alarm_flash
     meter(console, ix + 8, 11, 14, vis, C.VISIBLE if vis < 0.6 else C.BAD)
     console.print(ix + 23, 11, eye, fg=C.VISIBLE if vis < 0.6 else C.BAD)
     console.print(ix, 12, "LIGHT", fg=C.UI_DIM)
-    console.print(ix + 8, 12, "ON  [F]" if p.flashlight else "off [F]", fg=C.WARN if p.flashlight else C.UI_DIM)
+    console.print(ix + 8, 12, ("ON " if p.flashlight else "off") + f" [{hints.control('flashlight')}]", fg=C.WARN if p.flashlight else C.UI_DIM)
 
     # motion tracker
     ry = 14
@@ -299,7 +307,8 @@ def draw_hud(console, engine, t: float, hot_slot: int | None = None, alarm_flash
 
     # gear
     gy = ry + RADAR_H + 2
-    box(console, x, gy, w, 12, "GEAR", deco="╠═╣║ ║╠═╣", clear=False)
+    title = hints.pick("GEAR", f"GEAR · {hints.button('wheel')}, then RB")
+    box(console, x, gy, w, 12, title, deco="╠═╣║ ║╠═╣", clear=False)
     row = gy + 1
     for slot in range(1, 7):
         kind = QUICK_SLOTS[slot]
@@ -314,9 +323,9 @@ def draw_hud(console, engine, t: float, hot_slot: int | None = None, alarm_flash
         hot = hot_slot == slot and have
         bg = C.UI_SELECT_BG if hot else None
         fg = d.fg if have else (50, 55, 55)
-        console.print(ix, row, f"{slot}", fg=C.UI_TEXT if have else (50, 55, 55), bg=bg)
+        console.print(ix, row, hints.pick(f"{slot}", "·"), fg=C.UI_TEXT if have else (50, 55, 55), bg=bg)
         console.print(ix + 2, row, d.ch, fg=fg, bg=bg)
-        console.print(ix + 4, row, f"{d.name:<16}"[:16], fg=C.UI_TEXT if have else (50, 55, 55), bg=bg)
+        console.print(ix + 4, row, f"{marquee(d.name, 16):<16}", fg=C.UI_TEXT if have else (50, 55, 55), bg=bg)
         console.print(ix + 21, row, f"{info:>5}", fg=C.UI_DIM, bg=bg)
         regions[f"slot{slot}"] = (ix, row, w - 4, 1)
         row += 1
@@ -329,13 +338,14 @@ def draw_hud(console, engine, t: float, hot_slot: int | None = None, alarm_flash
             cx += 2
     console.print(ix, row + 1, f"cells {p.inventory.get('battery', 0)}  fuel cans {p.inventory.get('fuel', 0)}",
                   fg=C.UI_DIM)
-    console.print(ix, row + 2, "I inventory  L datapad  M map", fg=C.UI_DIM)
+    console.print(ix, row + 2, hints.pick("I inventory  L datapad  M map",
+                                         f"{hints.button('wheel')} menu  {hints.button('map')} map"), fg=C.UI_DIM)
 
     # objective
     oy = gy + 12
     box(console, x, oy, w, SCREEN_H - oy, "OBJECTIVE", deco="╠═╣║ ║╚═╝", clear=False)
-    lines = wrap(engine.hint(), w - 4)
-    for i, line in enumerate(lines[: SCREEN_H - oy - 3]):
+    lines = wrap(hints.fill(engine.hint()), w - 4)
+    for i, line in enumerate(window(lines, SCREEN_H - oy - 3)):
         console.print(ix, oy + 1 + i, line, fg=C.MSG_STORY)
     left = engine.countdown_left()
     if left is not None:
@@ -366,7 +376,7 @@ def draw_radar(console, engine, x: int, y: int, t: float) -> None:
             console.print(int(round(cx + math.cos(ang) * rx * i / 3)), int(round(cy + math.sin(ang) * ry * i / 3)),
                           "·", fg=(20, 50, 36) if on else (25, 30, 30))
     if not on:
-        console.print(x + 6, cy, "[T] raise tracker", fg=C.UI_DIM)
+        console.print(x + 6, cy, f"[{hints.control('tracker')}] raise tracker", fg=C.UI_DIM)
         return
     sweep = (t * 2.2) % math.tau
     for k in range(1, rx + 1):
@@ -398,6 +408,7 @@ def draw_radar(console, engine, x: int, y: int, t: float) -> None:
 def draw_tooltip(console, lines: list[str], sx: int, sy: int) -> None:
     if not lines:
         return
+    lines = [part for s in lines for part in wrap(hints.fill(s), 36)]
     w = min(40, max(len(s) for s in lines) + 4)
     h = len(lines) + 2
     x = sx + 2 if sx + 2 + w < VIEW_W else sx - w - 1

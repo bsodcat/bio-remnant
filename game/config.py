@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 DIR_OVERRIDE: Path | None = None
@@ -44,6 +44,7 @@ class Settings:
     tooltips: bool = True           # describe what's under the mouse
     autowalk_stop: bool = True      # stop auto-walking when something is seen or heard
     difficulty: str = DIFFICULTIES[1]
+    pad_binds: dict = field(default_factory=dict)   # controller: action -> button (gamepad.ACTIONS)
 
     @classmethod
     def load(cls) -> "Settings":

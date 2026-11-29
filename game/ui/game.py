@@ -24,6 +24,7 @@ import tcod.los
 import tcod.path
 from tcod.event import KeySym
 
+from .. import hints
 from .. import colors as C
 from .. import render as R
 from .. import tiles as T
@@ -34,6 +35,7 @@ from .base import (CANCEL_KEYS, CONFIRM_KEYS, DIGIT_KEYS, MOVE_KEYS, WAIT_KEYS, 
 
 STEP_DELAY = 0.07           # seconds between auto-walk steps
 VENT_STEP_DELAY = 0.11
+SKIP_SECONDS = 10           # one press of Z (or the pad's skip button)
 
 
 class GameScreen(State):
@@ -47,6 +49,7 @@ class GameScreen(State):
         self.walk_timer = 0.0
         self.walk_alerts = 0
         self.walk_seen = False
+        self.skip_left = 0
         self.regions: dict = {}
         self.hot_slot: int | None = None
 
@@ -56,8 +59,9 @@ class GameScreen(State):
         if e.dead or e.ending:
             return
         if isinstance(event, tcod.event.KeyDown):
-            if self.walk:
+            if self.walk or self.skip_left:
                 self.stop_walk()
+                self.skip_left = 0
                 return
             self.key(event)
         elif isinstance(event, tcod.event.MouseMotion):
@@ -68,6 +72,7 @@ class GameScreen(State):
                 return
             if self.walk:
                 self.stop_walk()
+            self.skip_left = 0
             self.click(pos, event.button)
         elif isinstance(event, tcod.event.MouseWheel):
             pos = mouse_pos(event) or self.app.mouse
@@ -83,6 +88,8 @@ class GameScreen(State):
             self.log_scroll = 0
         elif sym in WAIT_KEYS:
             e.wait()
+        elif sym == KeySym.Z:
+            self.start_skip()
         elif sym == KeySym.C:
             e.toggle_stance()
         elif sym == KeySym.F:
@@ -110,6 +117,23 @@ class GameScreen(State):
             self.app.push(HelpScreen(self.app, overlay=True))
         elif sym in DIGIT_KEYS and DIGIT_KEYS[sym] in "123456":
             self.quick(int(DIGIT_KEYS[sym]))
+
+    def start_skip(self) -> None:
+        """Let SKIP_SECONDS pass, a second at a time, stopping if anything happens."""
+        if self.threat_visible():
+            self.engine.say("Not with that thing in sight.", C.WARN)
+            return
+        self.skip_left = SKIP_SECONDS
+        self.walk_timer = 0.0
+        self.skip_alerts, self.skip_hp = self.engine.alerts, self.engine.player.hp
+
+    def skip_step(self) -> None:
+        e = self.engine
+        e.wait()
+        self.skip_left -= 1
+        if e.alerts != self.skip_alerts or e.player.hp < self.skip_hp or self.threat_visible() or e.requests:
+            self.skip_left = 0
+            e.say("You stop waiting - something's happening.", C.WARN)
 
     def quick(self, slot: int) -> None:
         kind = QUICK_SLOTS.get(slot)
@@ -247,6 +271,14 @@ class GameScreen(State):
         e = self.engine
         e.real_time = self.app.t
         self.handle_requests()
+        if self.skip_left:
+            if e.dead or e.ending or self.app.top is not self:
+                self.skip_left = 0
+            else:
+                self.walk_timer += dt
+                if self.walk_timer >= STEP_DELAY:
+                    self.walk_timer = 0.0
+                    self.skip_step()
         if self.walk or self.walk_then:
             self.walk_timer += dt
             delay = VENT_STEP_DELAY if e.player.in_vent else STEP_DELAY
@@ -459,5 +491,7 @@ class TargetingScreen(State):
             if s:
                 console.print(s[0], s[1], "X", fg=C.WARN if int(t * 4) % 2 else C.WHITE, bg=(80, 60, 10))
         name = ITEMS[self.kind].name
-        msg = f" AIM {name.upper()} - mouse or keys, click/Enter to {'fire' if self.kind == 'flamer' else 'throw'}, Esc cancels "
+        verb = "fire" if self.kind == "flamer" else "throw"
+        how = hints.pick(f"mouse or keys, click/Enter to {verb}, Esc cancels", f"D-pad aims, A to {verb}, B cancels")
+        msg = f" AIM {name.upper()} - {how} "
         console.print((R.VIEW_W - len(msg)) // 2, R.VIEW_Y, msg, fg=C.BLACK, bg=C.WARN)

@@ -21,8 +21,9 @@ import time
 import tcod
 import tcod.event
 
-from game import config, crash, display
+from game import config, crash, display, hints
 from game.display import SCREEN_H, SCREEN_W
+from game.gamepad import Gamepad
 from game.present import Presenter
 from game.ui.base import App
 from game.ui.title import TitleScreen
@@ -45,6 +46,7 @@ def main() -> None:
         app.audio = Audio(settings)
         app.push(TitleScreen(app))
         presenter = Presenter(context)
+        pad = app.pad = hints.PAD = Gamepad(settings)
         last = time.perf_counter()
         while app.running and app.stack:
             now = time.perf_counter()
@@ -70,28 +72,37 @@ def main() -> None:
                 presenter.finish()
                 context.present(out, keep_aspect=True, integer_scaling=settings.pixel_perfect)
 
-            for event in tcod.event.wait(timeout=FRAME):
-                event = presenter.convert_event(event)
-                if isinstance(event, tcod.event.Quit):
-                    app.running = False
+            events = list(tcod.event.wait(timeout=FRAME))
+            events += pad.update(dt, app.top)           # held directions repeat
+            for raw in events:
+                if not app.running:
                     break
-                if isinstance(event, tcod.event.KeyDown) and (
-                        event.sym == tcod.event.KeySym.F11 or
-                        (event.sym == tcod.event.KeySym.RETURN and event.mod & tcod.event.Modifier.ALT)):
-                    settings.fullscreen = not settings.fullscreen
-                    display.set_fullscreen(context, settings.fullscreen)
-                    settings.save()
-                    continue
-                if isinstance(event, tcod.event.MouseMotion):
-                    pos = getattr(event, "integer_position", None)
-                    if pos is not None:
-                        app.mouse = (int(pos[0]), int(pos[1]))
-                if app.top is not None:
-                    depth = len(app.stack)
-                    app.top.on_event(event)
-                    if (isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.ESCAPE
-                            and len(app.stack) < depth):
-                        app.audio.play("ui_back")
+                for event in pad.translate(raw, app.top):
+                    dispatch(app, context, settings, presenter, event)
+
+
+def dispatch(app, context, settings, presenter, event) -> None:
+    event = presenter.convert_event(event)
+    if isinstance(event, tcod.event.Quit):
+        app.running = False
+        return
+    if isinstance(event, tcod.event.KeyDown) and (
+            event.sym == tcod.event.KeySym.F11 or
+            (event.sym == tcod.event.KeySym.RETURN and event.mod & tcod.event.Modifier.ALT)):
+        settings.fullscreen = not settings.fullscreen
+        display.set_fullscreen(context, settings.fullscreen)
+        settings.save()
+        return
+    if isinstance(event, tcod.event.MouseMotion):
+        pos = getattr(event, "integer_position", None)
+        if pos is not None:
+            app.mouse = (int(pos[0]), int(pos[1]))
+    if app.top is not None:
+        depth = len(app.stack)
+        app.top.on_event(event)
+        if (isinstance(event, tcod.event.KeyDown) and event.sym == tcod.event.KeySym.ESCAPE
+                and len(app.stack) < depth):
+            app.audio.play("ui_back")
 
 
 if __name__ == "__main__":

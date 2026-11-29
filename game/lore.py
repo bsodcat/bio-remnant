@@ -204,8 +204,14 @@ HIDEOUT_NOTES = [
 ]
 
 
+def pad_title(name: str, kind: str, text: str) -> str:
+    """'2291.217 08:10 Name - kind'. The date comes from its own generator, seeded by the entry,
+    so dating a pad never shifts the ship's random numbers (a seed still builds the same ship)."""
+    return f"{stamp(random.Random(f'{name}|{text}'))} {name} - {kind}"
+
+
 def body_note(rng, c, role: str, text: str) -> tuple[str, str]:
-    return (f"{c[role]} - personal datapad", text)
+    return (pad_title(c[role], "personal datapad", text), text)
 
 
 # ---------------------------------------------------------------------- personal datapads
@@ -401,7 +407,8 @@ class Pads:
         fill.update(me=surname(c[role]), surname=surname(c[rng.choice(COLLEAGUES.get(role, others))]),
                     a=surname(c[a]), b=surname(c[b]), room=room, n=rng.randint(100, 999),
                     d=rng.randint(20, 90), custodian=self.custodian)
-        return (f"{c[role]} - {kind}", text.format(**fill))
+        body = text.format(**fill)
+        return (pad_title(c[role], kind, body), body)
 
 
 # What a custodian says while it chases you: one script per chase, a line every few seconds,

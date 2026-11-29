@@ -11,6 +11,8 @@ import tcod.event
 import tcod.noise
 from tcod.event import KeySym
 
+from .. import hints
+from .scroll import window
 from .. import colors as C
 from .. import lore
 from .. import render as R
@@ -153,9 +155,9 @@ class MessageBox(Dialog):
 
     def on_draw(self, console) -> None:
         x, y, w, h = self.frame(console, self.title)
-        for i, line in enumerate(wrap(self.text, w - 6)):
+        for i, line in enumerate(wrap(hints.fill(self.text), w - 6)):
             console.print(x + 3, y + 2 + i, line, fg=self.fg)
-        console.print(x + w - 22, y + h - 2, "any key to continue", fg=C.UI_DIM)
+        console.print(x + w - 22, y + h - 2, hints.pick("any key to continue", "A to continue"), fg=C.UI_DIM)
 
 
 class SaveDialog(ConfirmDialog):
@@ -232,12 +234,14 @@ class InventoryScreen(Dialog):
         if row and row.key:
             d = ITEMS[row.key]
             console.print(x + 40, y + 2, d.name.upper(), fg=d.fg)
-            for i, line in enumerate(wrap(d.desc, w - 43)):
+            for i, line in enumerate(wrap(hints.fill(d.desc), w - 43)):
                 console.print(x + 40, y + 4 + i, line, fg=C.UI_TEXT)
             hint = {"self": "Enter: use", "throw": "Enter: throw (aim)", "aim": "Enter: aim & fire",
                     "melee": "Enter: jolt an adjacent drone"}.get(d.use, "")
+            if hints.pad_active():
+                hint = hint.replace("Enter:", "A:")
             console.print(x + 40, y + h - 3, hint, fg=C.UI_DIM)
-        console.print(x + 2, y + h - 2, "Esc/I close   wheel/arrows scroll", fg=C.UI_DIM)
+        console.print(x + 2, y + h - 2, hints.pick("Esc/I close   wheel/arrows scroll", "B close   D-pad choose"), fg=C.UI_DIM)
 
 
 # ---------------------------------------------------------------------- datapad
@@ -250,7 +254,7 @@ class DatapadScreen(Dialog):
         e = self.engine
         rows = [Row("— Door & console codes —", ("codes",), fg=C.WARN)]
         for i, (title, _) in enumerate(e.notes):
-            rows.append(Row(title[:40], ("note", i)))
+            rows.append(Row(title, ("note", i)))
         self.menu = MenuList(rows, wrap_around=False)
         if len(rows) > 1:
             self.menu.cursor = len(rows) - 1
@@ -295,7 +299,7 @@ class DatapadScreen(Dialog):
             self.view.set(self.text_for(key), w - 52)
             self.shown = key
         self.view.draw(console, x + 48, y + 2, w - 52, h - 5, fg=C.UI_TEXT)
-        console.print(x + 2, y + h - 2, "↑↓ choose  PgUp/PgDn or wheel scroll text  Esc close", fg=C.UI_DIM)
+        console.print(x + 2, y + h - 2, hints.pick("↑↓ choose  PgUp/PgDn or wheel scroll text  Esc close", "D-pad choose  right stick or LB/RB scroll text  B close"), fg=C.UI_DIM)
 
 
 # ---------------------------------------------------------------------- objectives
@@ -315,7 +319,7 @@ class ObjectivesScreen(Dialog):
             console.print(x + 3, y + 4 + i, "■" if done else "□", fg=C.GOOD if done else C.UI_DIM)
             console.print(x + 5, y + 4 + i, text, fg=C.UI_DIM if done else C.UI_TEXT)
         console.print(x + 3, y + h - 4, "Next:", fg=C.WARN)
-        for i, line in enumerate(wrap(e.hint(), w - 12)[:2]):
+        for i, line in enumerate(window(wrap(hints.fill(e.hint()), w - 12), 2)):
             console.print(x + 9, y + h - 4 + i, line, fg=C.UI_TEXT)
 
 
@@ -392,7 +396,7 @@ class MapScreen(State):
             console.print(lx, oy + hh + 2, ch, fg=fg)
             console.print(lx + 2, oy + hh + 2, text, fg=C.UI_DIM)
             lx += len(text) + 5
-        console.print(3, R.SCREEN_H - 3, "Tab/←→ other decks   Esc/M close   hover a room for its name", fg=C.UI_DIM)
+        console.print(3, R.SCREEN_H - 3, hints.pick("Tab/←→ other decks   Esc/M close   hover a room for its name", "LB/RB other decks   B close"), fg=C.UI_DIM)
         if self.hover:
             mx, my = self.hover[0] - ox, (self.hover[1] - oy) * 2
             if 0 <= mx < d.w and 0 <= my < d.h and (d.explored[mx, my] or d.explored[mx, min(d.h - 1, my + 1)]):
@@ -478,7 +482,7 @@ class CrankScreen(Dialog):
         console.print(x + 3, y + 2, "You throw your weight on the valve wheel.", fg=C.UI_TEXT)
         console.print(x + 3, y + 3, "It shrieks with every turn. Everything can hear it.", fg=C.WARN)
         bar(console, x + 3, y + 5, w - 6, self.progress, (100, 200, 255))
-        console.print(x + 3, y + h - 2, "Esc / E: let go (progress is kept)", fg=C.UI_DIM)
+        console.print(x + 3, y + h - 2, hints.pick("Esc / E: let go (progress is kept)", "B: let go (progress is kept)"), fg=C.UI_DIM)
 
 
 # ---------------------------------------------------------------------- death & victory
@@ -616,7 +620,7 @@ class VictoryScreen(State):
             chars = int((t - 2.5) * 90)
             self.text.draw(console, (w - 76) // 2 + 3, 33, 70, 14, chars=chars)
         if t > 3:
-            centred(console, R.SCREEN_H - 1, "press any key to return to the title", fg=C.UI_DIM)
+            centred(console, R.SCREEN_H - 1, hints.pick("press any key to return to the title", "press A to return to the title"), fg=C.UI_DIM)
 
 
 class IntroScreen(State):
@@ -644,4 +648,4 @@ class IntroScreen(State):
         box(console, x, 10, 76, 26, "DSV CALDERA VANE — DECK B", fg=C.UI_FRAME)
         self.text.draw(console, x + 3, 12, 70, 20, chars=int(t * 70))
         if t * 70 >= len(self.intro):
-            centred(console, 37, "press any key", fg=C.UI_DIM if int(self.app.t * 2) % 2 else C.UI_TEXT)
+            centred(console, 37, hints.pick("press any key", "press A"), fg=C.UI_DIM if int(self.app.t * 2) % 2 else C.UI_TEXT)

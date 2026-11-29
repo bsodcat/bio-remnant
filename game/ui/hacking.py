@@ -18,6 +18,7 @@ import tcod
 import tcod.event
 from tcod.event import KeySym
 
+from .. import hints
 from .. import colors as C
 from .. import render as R
 from .base import (CANCEL_KEYS, CONFIRM_KEYS, DIGIT_KEYS, DOWN_KEYS, LEFT_KEYS, RIGHT_KEYS, UP_KEYS, Button,
@@ -192,7 +193,7 @@ class LatticeHack(State):
             col = C.GOOD if self.outcome.startswith("LOCK") else C.BAD
             msg = f"  {self.outcome}  "
             console.print(x + (w - len(msg)) // 2, y + h - 4, msg, fg=C.BLACK, bg=col)
-        console.print(x + 3, y + h - 2, "click / arrows+Enter · rows drift · Esc abort",
+        console.print(x + 3, y + h - 2, hints.pick("click / arrows+Enter · rows drift · Esc abort", "D-pad + A · rows drift · B abort"),
                       fg=C.UI_DIM)
 
 
@@ -301,7 +302,7 @@ class CipherHack(State):
             b.draw(console, bx, bby, hot=self.hot == b.key, fg=C.TERM_FG, bg=(40, 26, 6), hot_bg=(120, 80, 20))
         if self.done:
             col = C.GOOD if self.result.startswith("ACCESS") else C.BAD
-            console.print(x + 3, y + h - 3, f" {self.result} - any key ", fg=C.BLACK, bg=col)
+            console.print(x + 3, y + h - 3, f" {self.result} - {hints.pick('any key', 'press A')} ", fg=C.BLACK, bg=col)
         else:
-            console.print(x + 3, y + h - 3, "type digits · Backspace · Enter · Esc abort", fg=C.TERM_DIM,
+            console.print(x + 3, y + h - 3, hints.pick("type digits · Backspace · Enter · Esc abort", "D-pad + A · X delete · Y send · B abort"), fg=C.TERM_DIM,
                           bg=C.TERM_BG)

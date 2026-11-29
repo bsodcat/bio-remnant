@@ -104,7 +104,7 @@ class Engine:
             for a in d.actors:
                 a.next_act = self.rng.randint(0, 20)
         self.say("Quarantine Observation. Deck B. The door is sealed by the lockdown.", C.MSG_STORY)
-        self.say("Search the body (E). Move with arrows / numpad, crouch with C, F1 for help.", C.MSG_SYSTEM)
+        self.say("Search the body (⟨interact⟩). Move with ⟨move⟩, crouch with ⟨crouch⟩, ⟨help⟩ for help.", C.MSG_SYSTEM)
         self.update_fov()
 
     # ------------------------------------------------------------------ pickling
@@ -517,7 +517,7 @@ class Engine:
             return False
         tile = d.tiles[nx, ny]
         if T.CROUCH_ONLY[tile] and not p.crouched:
-            self.say("It's too low to walk under - crouch (C) to crawl beneath.", C.MSG_SYSTEM)
+            self.say("It's too low to walk under - crouch (⟨crouch⟩) to crawl beneath.", C.MSG_SYSTEM)
             return False
         if not T.WALKABLE[tile] and not T.CROUCH_ONLY[tile]:
             self.bump_describe(nx, ny)
@@ -735,7 +735,7 @@ class Engine:
             self.gain(kind, qty)
         box.contents = []
         if box.note and self.note(*box.note):
-            self.say(f"Datapad entry saved: \"{box.note[0]}\" (L to read).", C.MSG_STORY)
+            self.say(f"Datapad entry saved: \"{box.note[0]}\" (⟨datapads⟩ to read).", C.MSG_STORY)
         box.searched = True
         self.act(20, 2)
         return True
@@ -752,7 +752,7 @@ class Engine:
         a.saw_hide = watched
         self.stats["hidden"] += 1
         self.sfx("locker")
-        self.say("You squeeze into the locker. H to hold your breath, any move to get out.", C.MSG_SYSTEM)
+        self.say("You squeeze into the locker. ⟨breath⟩ to hold your breath, any move to get out.", C.MSG_SYSTEM)
         self.act(14, 2)
         return True
 
@@ -914,7 +914,7 @@ class Engine:
         if action == "schematic":
             mapped = T.WALKABLE[d.tiles] | (d.tiles == T.DOOR_CLOSED) | ~T.WALKABLE[d.tiles] & (d.tiles != T.VOID)
             d.explored |= mapped & ~dilate_secret(d.secret)      # hidden rooms aren't on it
-            return f"Deck {d.letter} schematic downloaded to your map (M)."
+            return f"Deck {d.letter} schematic downloaded to your map (⟨map⟩)."
         return "Nothing happens."
 
     # ------------------------------------------------------------------ items
@@ -1081,7 +1081,7 @@ class Engine:
         p, f = self.player, self.flags
         if not p.has("splicer"):
             return (f"Search the body in {getattr(self, 'start_name', 'Quarantine Observation')} "
-                    "(stand next to it, press E).")
+                    "(stand next to it, press ⟨interact⟩).")
         if not f["left_start"]:
             return "Hack the lockdown door: walk into it with the splicer."
         if not p.has("amber_card") and not p.has("red_card"):

@@ -89,7 +89,7 @@ TANKAGE = _tile("tankage", "▦", (40, 92, 90), (8, 24, 24), False, False,
 MACHINERY = _tile("heavy machinery", "▓", (52, 70, 76), (12, 18, 22), False, False,
                   desc="Heavy machinery space. Massive, sealed, and not meant for people.")
 VENDING = _tile("vending machine", "▮", (90, 220, 230), (14, 30, 36), False, True, interact=True,
-                desc="Press E to eat something: it heals a little, but the machine is loud.")
+                desc="Press ⟨interact⟩ to eat something: it heals a little, but the machine is loud.")
 # the shuttle bay's docking area and the shuttle itself (shipgen.Gen.build_shuttle)
 DOCK_PAD = _tile("docking pad", "▫", (150, 130, 50), (22, 20, 10), True, True,
                  desc="Painted docking markings around the launch clamps.")

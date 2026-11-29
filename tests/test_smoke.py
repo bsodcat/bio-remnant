@@ -461,9 +461,18 @@ class UITests(unittest.TestCase):
         self.send(ev_move(70, 19), ev_key(K.DOWN), ev_key(K.UP))
         self.app.push(OptionsScreen(self.app))
         self.frame()
-        self.send(ev_key(K.DOWN), ev_key(K.RETURN), ev_key(K.ESCAPE))   # font list, cancelled
+        for i, name in enumerate(OptionsScreen.CATEGORIES):            # into each category and out
+            self.app.top.menu.cursor = i
+            self.send(ev_key(K.RETURN))
+            self.assertEqual(self.app.top.category, name)
+            self.frame()
+            self.send(ev_key(K.ESCAPE))
+            self.assertIsNone(self.app.top.category)
+            self.assertEqual(self.app.top.menu.cursor, i)
+        self.app.top.menu.cursor = 0
+        self.send(ev_key(K.RETURN), ev_key(K.DOWN), ev_key(K.RETURN), ev_key(K.ESCAPE))  # font list, cancelled
         self.assertIsInstance(self.app.top, OptionsScreen)
-        self.send(ev_key(K.ESCAPE))
+        self.send(ev_key(K.ESCAPE), ev_key(K.ESCAPE))
         self.app.push(HelpScreen(self.app))
         self.send(ev_key(K.PAGEDOWN), ev_key(K.ESCAPE))
         self.app.push(AboutScreen(self.app, self.app.top.backdrop))
@@ -585,7 +594,7 @@ class UITests(unittest.TestCase):
                 self.assertTrue(ts.get_tile(ord(ch))[..., 3].any(), (name, ch))
         # the picker previews after a moment, and Esc puts the old font back
         s = self.app.settings
-        self.app.push(OptionsScreen(self.app))
+        self.app.push(OptionsScreen(self.app, category="display"))
         self.app.push(FontPickerScreen(self.app))
         self.send(ev_key(K.DOWN), ev_key(K.DOWN))
         self.frame(10)
@@ -692,7 +701,7 @@ class UITests(unittest.TestCase):
         self.assertEqual(pickle.loads(pickle.dumps(e)).fx, [])                 # never saved
         # the volume rows
         from game.ui.title import OptionsScreen
-        self.app.push(OptionsScreen(self.app))
+        self.app.push(OptionsScreen(self.app, category="audio"))
         opts = self.app.top
         opts.menu.cursor = next(i for i, r in enumerate(opts.menu.rows) if r.key == "music_volume")
         self.send(ev_key(tcod.event.KeySym.LEFT))
@@ -734,7 +743,7 @@ class UITests(unittest.TestCase):
         self.assertTrue((m[0::2, :, :3].astype(int).mean() > m[1::2, :, :3].astype(int).mean()))  # scanlines
         # the option exists and toggles
         from game.ui.title import OptionsScreen
-        self.app.push(OptionsScreen(self.app))
+        self.app.push(OptionsScreen(self.app, category="display"))
         opts = self.app.top
         opts.menu.cursor = next(i for i, r in enumerate(opts.menu.rows) if r.key == "crt")
         self.send(ev_key(tcod.event.KeySym.RETURN))
@@ -744,7 +753,7 @@ class UITests(unittest.TestCase):
         """Every option shows ◄ value ►; clicking ◄ steps back and ► steps forward."""
         from game.ui.title import NewGameScreen, OptionsScreen, TitleScreen
         s = self.app.settings
-        self.app.push(OptionsScreen(self.app))
+        self.app.push(OptionsScreen(self.app, category="effects"))
         self.frame()
         opts = self.app.top
 
@@ -758,11 +767,13 @@ class UITests(unittest.TestCase):
         shake = s.screen_shake
         self.send(ev_click(*arrow_xy("screen_shake", -1)))
         self.assertEqual(s.screen_shake, not shake)
+        opts.open("display")
+        self.frame()
         self.send(ev_click(*arrow_xy("font_size", -1)))
         self.assertEqual(s.font_size, 14)                 # 16 -> back to 14
         self.send(ev_click(*arrow_xy("font_size", 1)), ev_click(*arrow_xy("font_size", 1)))
         self.assertEqual(s.font_size, 18)                 # 14 -> 16 -> 18
-        self.send(ev_key(tcod.event.KeySym.ESCAPE))
+        self.send(ev_key(tcod.event.KeySym.ESCAPE), ev_key(tcod.event.KeySym.ESCAPE))
         # New game: difficulty
         self.app.push(TitleScreen(self.app))
         self.frame()
