@@ -108,6 +108,7 @@ class Alien(Actor):
     heard_at: int = 0
     menace: float = 0.0             # the director's pressure gauge
     moved: bool = False             # for the motion tracker
+    bashing: bool = False           # this turn was a blow on a door
 
 
 @dataclass

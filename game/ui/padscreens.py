@@ -1,4 +1,4 @@
-"""EXPERIMENTAL controller screens: the radial menu and button remapping."""
+"""Controller screens: the radial menu and button remapping."""
 from __future__ import annotations
 
 import math

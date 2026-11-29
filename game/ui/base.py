@@ -338,7 +338,7 @@ class MenuList:
             sel = i == self.cursor
             col = row.fg or fg
             if not row.enabled:
-                col = dim
+                col = row.fg or dim             # a caption can choose its own colour
             bg = sel_bg if sel and row.enabled else None
             if bg:
                 console.draw_rect(x, y + row_i, w, 1, ord(" "), bg=bg)

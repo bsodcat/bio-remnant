@@ -41,6 +41,10 @@ SPEED = {ROAM: 12, INVESTIGATE: 9, HUNT: 7, SEARCH: 11, RETREAT: 6}
 MENACE_TRIGGER = {"Survivor": 70, "Hardened": 45, "Nightmare": 25}
 FOLLOW_DELAY = {"Survivor": (700, 1200), "Hardened": (400, 800), "Nightmare": (200, 450)}
 SIGHT_RANGE = 14
+# a door you shut: blows to break it, one every BLOW_TICKS (10 ticks = 1 s): 12 / 9 / 6 seconds
+DOOR_BLOWS = {"Survivor": 8, "Hardened": 6, "Nightmare": 4}
+BLOW_TICKS = 15
+DOOR_EARSHOT = 30
 
 
 # ---------------------------------------------------------------------- shared helpers
@@ -216,6 +220,9 @@ def step_along(engine: "Engine", a: Alien) -> bool:
             if d.door_blocked(door):
                 a.path = []
                 return False
+            if door.barred:
+                batter(engine, a, door)
+                return True
             d.set_door(door, True)                     # it shoulders doors open
             engine.make_noise(x, y, 5, "remnant")
             return True
@@ -286,7 +293,40 @@ def plan_search(engine: "Engine", a: Alien, around: tuple[int, int], n: int) -> 
     a.path = []
 
 
+def batter(engine: "Engine", a: Alien, door) -> None:
+    """One turn spent on a door you shut: a blow, or the one that brings it down."""
+    p, d = engine.player, engine.deck
+    near = math.hypot(door.x - p.x, door.y - p.y) <= DOOR_EARSHOT
+    where = engine.direction(door.x, door.y) if near else ""
+    if door.blows >= DOOR_BLOWS[engine.difficulty]:
+        d.break_door(door)
+        engine.sfx("door_open", door.x, door.y)
+        engine.sfx("power_down", door.x, door.y)
+        engine.make_noise(door.x, door.y, 12, "remnant")
+        if near:
+            engine.alert(f"Metal SHRIEKS - the door gives way, {where}!", C.MSG_ALERT)
+        return
+    door.blows += 1
+    a.bashing = True
+    if a.state != RETREAT:
+        a.until = max(a.until, engine.time + 4 * BLOW_TICKS)    # it doesn't lose interest half way
+    engine.sfx("door_close", door.x, door.y)
+    engine.make_noise(door.x, door.y, 9, "remnant")
+    if near:
+        if door.blows == 1:
+            engine.alert(f"Something SLAMS into a shut door, {where}!", C.MSG_ALERT)
+        else:
+            engine.say("BANG. The door buckles.", C.MSG_SOUND)
+
+
 def alien_act(engine: "Engine", a: Alien) -> None:
+    a.bashing = False
+    _alien_turn(engine, a)
+    if a.bashing:                                       # winding up for the next blow
+        a.next_act = engine.time + BLOW_TICKS
+
+
+def _alien_turn(engine: "Engine", a: Alien) -> None:
     p, rng = engine.player, engine.rng
     d = engine.deck
     if a.layer == 1 and d.vents_sealed() and d.vents:

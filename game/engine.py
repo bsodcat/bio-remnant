@@ -616,14 +616,17 @@ class Engine:
     def close_door(self) -> bool:
         p, d = self.player, self.deck
         doors = [d.door_at(p.x + dx, p.y + dy) for dx, dy in shipgen.DIRS8]
-        doors = [x for x in doors if x and x.is_open and not d.actor_at(x.x, x.y)
+        wrecked = any(x and x.broken for x in doors)
+        doors = [x for x in doors if x and x.is_open and not x.broken and not d.actor_at(x.x, x.y)
                  and (x.x, x.y) != (self.alien.x, self.alien.y)]
         if not doors:
-            self.say("There's no open door next to you.", C.MSG_SYSTEM)
+            self.say("That door is wrecked. It won't close." if wrecked else
+                     "There's no open door next to you.", C.MSG_SYSTEM)
             return False
         fx, fy = p.x + p.facing[0], p.y + p.facing[1]
         door = next((x for x in doors if (x.x, x.y) == (fx, fy)), doors[0])
         d.set_door(door, False)
+        door.barred = True                              # now it has to be battered down
         self.sfx("door_close", door.x, door.y)
         self.say(f"You close the {door.label} door.", C.MSG_SYSTEM)
         self.act(8, 2 if p.crouched else 4)
@@ -680,6 +683,9 @@ class Engine:
             return self.search(box)
         door = d.door_at(x, y)
         if door:
+            if door.broken:
+                self.say("The door is wrecked. It won't close.", C.MSG_SYSTEM)
+                return False
             if door.is_open:
                 return self.close_door()
             return self.try_door(door)

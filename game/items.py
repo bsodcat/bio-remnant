@@ -30,7 +30,7 @@ ITEMS: dict[str, ItemDef] = {
                           "Level-2 security card. Opens amber-coded doors.", key=True),
     "red_card": ItemDef("red keycard", "▪", C.RED,
                         "Command-level card. Opens red-coded doors.", key=True),
-    "fuse": ItemDef("launch fuse", "≡", (255, 200, 120),
+    "fuse": ItemDef("launch fuse", "¬", (255, 200, 120),
                     "A heavy ceramic fuse rated for the shuttle's launch clamps.", key=True),
     "medkit": ItemDef("trauma kit", "+", C.HP,
                       "Restores 45 health. Takes a few seconds to apply.", use="self", quick=4),

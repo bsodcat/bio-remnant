@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pickle
 import zlib
+from datetime import datetime
 
 from .config import data_dir
 
@@ -19,6 +20,16 @@ def path():
 
 def exists() -> bool:
     return path().exists()
+
+
+def saved_label() -> str | None:
+    """When the save was written, by the system clock: 'Nov 28, 2026  7:20 PM'. Only saving
+    writes the file, so its modification time is the last save (older saves have it too)."""
+    try:
+        t = datetime.fromtimestamp(path().stat().st_mtime)
+    except (OSError, OverflowError, ValueError):
+        return None
+    return f"{t:%b} {t.day}, {t.year}  {t.hour % 12 or 12}:{t.minute:02d} {'PM' if t.hour >= 12 else 'AM'}"
 
 
 def save(engine) -> bool:

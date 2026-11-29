@@ -22,7 +22,7 @@ from .. import colors as C
 from .. import display, save
 from .. import tiles as T
 from .. import fonts as F
-from ..config import DIFFICULTIES
+from ..config import DIFFICULTIES, DIFFICULTY_LABELS
 from ..crash import ISSUES_URL, ITCH_URL
 from . import drift
 from .backdrop import Backdrop
@@ -77,7 +77,8 @@ You are the last living crew member aboard the {p|DSV CALDERA VANE}. Something t
 
 {h|DOING}
   {k|E / Enter}    interact: doors, terminals, lockers, vents, lifts, bodies, consoles
-  {k|X}            close an adjacent door (doors {g|stop sight} and {g|muffle sound})
+  {k|X}            close an adjacent door (doors {g|stop sight} and {g|muffle sound}).
+                 {g|A door you shut holds the Remnant} while it batters it - then {d|it's wrecked}
   {k|F}            {i|flashlight} - you see more, and {d|you are SEEN more}
   {k|T}            raise / lower the {i|motion tracker}
   {k|H}            {g|hold your breath} while hiding in a locker
@@ -259,6 +260,9 @@ class TitleScreen(State):
         rows = []
         if save.exists():
             rows.append(Row("Continue (last comm station)", "continue"))
+            when = save.saved_label()
+            if when:                                      # a caption: the cursor skips it
+                rows.append(Row(f"  saved {when}", "saved_at", enabled=False, fg=(140, 170, 162)))
         rows += [Row("New game", "new"), Row("Options", "options"), Row("How to play", "help"),
                  Row("About", "about"), Row("Quit", "quit")]
         self.menu = MenuList(rows)
@@ -356,7 +360,7 @@ class NewGameScreen(State):
         self.build()
 
     def build(self) -> None:
-        rows = [Row("Difficulty", "diff", right=f"◄ {DIFFICULTIES[self.diff]} ►"),
+        rows = [Row("Difficulty", "diff", right=f"◄ {DIFFICULTY_LABELS[DIFFICULTIES[self.diff]]:^21} ►"),
                 Row("Ship seed", "seed", right=self.seed + ("_" if int(self.app.t * 2) % 2 else " ")),
                 Row("Random seed", "random"),
                 Row("BEGIN", "begin", fg=C.GOOD),

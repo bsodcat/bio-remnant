@@ -68,6 +68,9 @@ class Door:
     released: bool = False       # lock defeated (hacked, carded, code entered)
     room: int = -1               # the room it guards
     label: str = "door"
+    barred: bool = False         # you shut it: the Remnant has to batter through
+    blows: int = 0               # how many it has landed
+    broken: bool = False         # battered down: open for good
 
     @property
     def locked(self) -> bool:
@@ -221,7 +224,15 @@ class Deck:
         return bool(T.WALKABLE[t])
 
     # ------------------------------------------------------------------ doors
+    def break_door(self, door: Door) -> None:
+        door.is_open, door.broken, door.barred = True, True, False
+        self.tiles[door.x, door.y] = T.DOOR_BROKEN
+        self.dirty()
+
     def set_door(self, door: Door, is_open: bool) -> None:
+        if door.broken:
+            return                                      # nothing left to move
+        door.barred, door.blows = False, 0
         door.is_open = is_open
         self.tiles[door.x, door.y] = T.DOOR_OPEN if is_open else T.DOOR_CLOSED
         self.dirty()

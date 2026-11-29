@@ -104,6 +104,8 @@ SHUTTLE_LOW = _tile("shuttle hull", "▀", _HULL_FG, _PAD_BG, False, False,
                     desc="The hull of the escape shuttle NARROW MERCY.")
 SHUTTLE_GLASS = _tile("cockpit glass", "▒", (120, 190, 240), (20, 34, 56), False, False,
                       desc="The shuttle's cockpit canopy.")
+DOOR_BROKEN = _tile("wrecked door", ";", (230, 125, 70), (34, 18, 10), True, True, interact=True,
+                    desc="Torn off its track. It will never close again.")
 
 N = len(_TABLE)
 WALKABLE = np.array([t["walk"] for t in _TABLE], bool)

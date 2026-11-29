@@ -13,6 +13,7 @@ from tcod.event import KeySym
 
 from .. import hints
 from .scroll import window
+from .maplabels import place_labels
 from .. import colors as C
 from .. import lore
 from .. import render as R
@@ -339,6 +340,9 @@ class MapScreen(State):
         if isinstance(event, tcod.event.KeyDown):
             if event.sym in CANCEL_KEYS | {KeySym.M}:
                 self.close()
+            elif event.sym == KeySym.N:
+                self.app.settings.map_names = not self.app.settings.map_names
+                self.app.settings.save()
             elif event.sym in (KeySym.TAB, KeySym.RIGHT):
                 order = self.engine.ship.order
                 self.letter = order[(order.index(self.letter) + 1) % len(order)]
@@ -383,6 +387,10 @@ class MapScreen(State):
         rgb["ch"] = ord("▀")
         rgb["fg"] = top[:, :hh]
         rgb["bg"] = bot[:, :hh]
+        if self.app.settings.map_names:
+            keep = [(e.player.x, e.player.y // 2)] if self.letter == e.deck_letter else []
+            for x, y, text in place_labels(d, hh, keep):
+                console.print(ox + x, oy + y, text, fg=(225, 240, 235), bg=(14, 24, 28))
         if self.letter == e.deck_letter:
             p = e.player
             if int(t * 3) % 2:
@@ -396,7 +404,7 @@ class MapScreen(State):
             console.print(lx, oy + hh + 2, ch, fg=fg)
             console.print(lx + 2, oy + hh + 2, text, fg=C.UI_DIM)
             lx += len(text) + 5
-        console.print(3, R.SCREEN_H - 3, hints.pick("Tab/←→ other decks   Esc/M close   hover a room for its name", "LB/RB other decks   B close"), fg=C.UI_DIM)
+        console.print(3, R.SCREEN_H - 3, hints.pick("Tab/←→ other decks   N room names on/off   Esc/M close   hover a room for its name", "LB/RB other decks   Y room names on/off   B close"), fg=C.UI_DIM)
         if self.hover:
             mx, my = self.hover[0] - ox, (self.hover[1] - oy) * 2
             if 0 <= mx < d.w and 0 <= my < d.h and (d.explored[mx, my] or d.explored[mx, min(d.h - 1, my + 1)]):

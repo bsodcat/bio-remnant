@@ -21,6 +21,25 @@ It's built on Ubuntu 24.04, so older distributions may not run it.
 
 **Mac (untested):** from the [latest release](../../releases/latest), download `bio-remnant-mac-apple-silicon.zip` (M1 or newer) or `bio-remnant-mac-intel.zip`, unzip it and open `bio-remnant.app`. The app isn't notarized, so if macOS blocks it, go to **System Settings > Privacy & Security > Open Anyway**. If you try it, please [say how it went](../../issues).
 
+## Controller
+
+Controllers work in the Windows, Linux and Mac builds through SDL's gamepad support. Plug one in or pair it at any time. So far it has only been tested on **Windows with an Xbox Series X controller**, so [reports](../../issues) from other pads and systems are welcome.
+
+| Button (Xbox names) | In game |
+|---|---|
+| D-pad / left stick | Move, including diagonals |
+| A / B / X / Y | Interact / wait one second / crouch / flashlight |
+| LB / RB | Motion tracker / hold breath |
+| LT | Radial menu |
+| RT (hold) | Run |
+| L3 / R3 | Close door / skip 10 seconds |
+| Back / Start | Map / pause menu |
+
+- **Radial menu:** holds everything without its own button, plus your quick items. No ship time passes while it's open.
+- **Remapping:** Options > Controller > Controller buttons. Options also shows the name of the connected pad.
+- **Hints:** on-screen key hints switch to button names once you use the pad, and back when you type or click.
+- **Mouse still needed** for the examine / context menu and for typing a ship seed.
+
 ## In motion
 
 | | |
@@ -48,7 +67,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Tests (headless, ~20 s): `python -m unittest discover -s tests`
+Tests (headless, ~30 s): `python -m unittest discover -s tests`
 
 Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT` on Windows and `~/.bio-remnant` on Mac and Linux.
 
@@ -76,11 +95,14 @@ The screenshots and GIFs are rendered headless from the real game screens (no wi
   crawl under, lockers with breath-holding, and noise that travels by path through the deck
   (closed doors muffle it). There are HUD meters for noise and how visible you are, plus noise
   ripples drawn on the map.
+- **Shut doors buy time**: close a door on the Remnant and it has to batter its way through,
+  longer on easier difficulties. Once it gets through, that door is wrecked and never closes again.
 - **Motion tracker**: a sweeping radar with pings, including hollow pings for things in the
   vents. It chirps when something is close, and the Remnant can hear the chirp.
 - **Hacking & puzzles**: Signal Lattice door hacks, Mastermind terminal ciphers, keypads, a
   pipe-rotation breaker conduit, and power-junction rewiring (lights vs. door locks vs. vent
   seals vs. lifts). Ship time keeps running while you work.
+- **Skip ahead** (Z): let 10 seconds pass at once. It stops if anything happens.
 - **Terminals** with crew logs and commands. A datapad keeps every log you read and notes any
   codes in them.
 - **The dead tell the story**: crew bodies carry personal datapads written for their role (lab
@@ -94,6 +116,7 @@ The screenshots and GIFs are rendered headless from the real game screens (no wi
 - **NARROW MERCY** sits docked on the pad in the aft shuttle bay, nose to the bay doors.
 - **Save stations only** (☼). A self-destruct countdown with klaxon lighting, and two endings.
   The klaxon's flashing can be turned off in Options (Self-destruct flashing).
+- **Controller support** with a radial menu and button remapping (see above).
 - **Full mouse support**: click to walk (with path preview), click to interact, a right-click
   context menu, hover tooltips, clickable HUD slots, menus that follow hover, and wheel
   scrolling in the log and every list.
@@ -120,6 +143,7 @@ The screenshots and GIFs are rendered headless from the real game screens (no wi
 | `tcod.los.bresenham`: line of sight, throwing | `game/ai.py`, `game/engine.py` |
 | `tcod.noise.Noise`: light flicker, title windows, explosion | `game/world.py`, `game/ui/*.py` |
 | `tcod.event`: keys, mouse motion/buttons/wheel, `event.wait(timeout)` real-time loop | `main.py`, `game/ui/*.py` |
+| `tcod.sdl.joystick`, controller button / axis / device events | `game/gamepad.py`, `game/ui/padscreens.py` |
 
 ## Sound
 

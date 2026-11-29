@@ -749,6 +749,23 @@ class UITests(unittest.TestCase):
         self.send(ev_key(tcod.event.KeySym.RETURN))
         self.assertTrue(self.app.settings.crt)
 
+    def test_continue_shows_when_it_was_saved(self):
+        import os
+        from datetime import datetime
+        from game.ui.title import TitleScreen
+        save_mod.delete()
+        self.assertIsNone(save_mod.saved_label())
+        self.assertNotIn("saved_at", [r.key for r in TitleScreen(self.app).menu.rows])
+        self.assertTrue(save_mod.save(Engine(4242, "Hardened")))
+        self.addCleanup(save_mod.delete)
+        stamp = datetime(2026, 11, 28, 19, 5).timestamp()
+        os.utime(save_mod.path(), (stamp, stamp))
+        self.assertEqual(save_mod.saved_label(), "Nov 28, 2026  7:05 PM")
+        menu = TitleScreen(self.app).menu
+        self.assertEqual([r.key for r in menu.rows][:3], ["continue", "saved_at", "new"])
+        menu.move(1)
+        self.assertEqual(menu.current.key, "new")         # the date can't be selected
+
     def test_value_arrows_follow_direction(self):
         """Every option shows ◄ value ►; clicking ◄ steps back and ► steps forward."""
         from game.ui.title import NewGameScreen, OptionsScreen, TitleScreen

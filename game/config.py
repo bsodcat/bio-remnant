@@ -25,6 +25,9 @@ def data_dir() -> Path:
 
 
 DIFFICULTIES = ["Survivor", "Hardened", "Nightmare"]
+# what the player reads; the names above are what saves and settings store
+DIFFICULTY_LABELS = {"Survivor": "Survivor (Easy)", "Hardened": "Hardened (Medium)",
+                     "Nightmare": "Nightmare (Difficult)"}
 
 
 @dataclass
@@ -44,6 +47,7 @@ class Settings:
     tooltips: bool = True           # describe what's under the mouse
     autowalk_stop: bool = True      # stop auto-walking when something is seen or heard
     difficulty: str = DIFFICULTIES[1]
+    map_names: bool = True          # room names written on the deck map (N toggles)
     pad_binds: dict = field(default_factory=dict)   # controller: action -> button (gamepad.ACTIONS)
 
     @classmethod

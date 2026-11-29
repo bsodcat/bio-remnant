@@ -32,6 +32,7 @@ HUD_X, HUD_W = 120, 30
 RADAR_W, RADAR_H = 28, 11
 SHROUD = np.array((ord(" "), (0, 0, 0), (0, 0, 0)), dtype=T.graphic_dt)
 CROUCH_SHADE = 0.45     # how bright the @ stays while crouched
+GRATE_FG, GRATE_BG = (190, 240, 130), (34, 52, 24)    # grates seen from inside the ducts
 
 
 def camera(engine) -> tuple[int, int]:
@@ -114,6 +115,11 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None) -> None
         out["ch"][seen] = ord("▒")
         out["fg"][seen] = (120, 120, 150)
         out["bg"][seen] = (22, 22, 32)
+        # the ways out, on top of the ducts: only grates you've seen, so none are given away
+        grate = (d.tiles[xs, ys] == T.VENT) & (seen | d.explored[xs, ys])
+        out["ch"][grate] = ord("≡")
+        out["fg"][grate] = GRATE_FG
+        out["bg"][grate] = GRATE_BG
 
     console.rgb[VIEW_X:VIEW_X + VIEW_W, VIEW_Y:VIEW_Y + VIEW_H] = out
 

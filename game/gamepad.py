@@ -1,4 +1,4 @@
-"""EXPERIMENTAL controller support: pad input becomes the key presses screens already handle.
+"""Controller support: pad input becomes the key presses screens already handle.
 
 main.py feeds every event to Gamepad.translate() and calls Gamepad.update() once a frame; both
 return ordinary events to dispatch to the top screen. What a button means depends on which
@@ -35,7 +35,7 @@ MENU = {Btn.A: KeySym.RETURN, Btn.B: KeySym.ESCAPE, Btn.START: KeySym.ESCAPE,
 # screen class name -> changes to MENU
 PAD_BUTTONS = {
     "TitleScreen": {Btn.B: None, Btn.START: None},            # Esc quits there: too easy to hit
-    "MapScreen": {Btn.LEFTSHOULDER: KeySym.LEFT, Btn.RIGHTSHOULDER: KeySym.RIGHT},
+    "MapScreen": {Btn.LEFTSHOULDER: KeySym.LEFT, Btn.RIGHTSHOULDER: KeySym.RIGHT, Btn.Y: KeySym.N},
 }
 
 # Bindable buttons, by the names saved in settings.json. The d-pad and Start are fixed.
