@@ -124,7 +124,12 @@ The screenshots and GIFs are rendered headless from the real game screens (no wi
   instead of font glyphs. A pack is a folder in `textures/` with one `.png` per thing
   (`wall.png`, `door_closed.png`, `remnant.png`...; `python tools/texture_pack.py --list` names
   them all). Any size works, as long as the pack's images match, and they're never stretched
-  to the font's shape. Draw them white or grey: the game tints them. A sample pack, *derelict*,
+  to the font's shape. **Texture colours** (same menu) decides who picks the colours:
+  - *Game tint*: draw your images white or grey and the game colours them.
+  - *Own + lighting*: your images keep their own colours, darkened by the ship's lighting.
+  - *Own, unlit*: your own colours at full brightness wherever you can see.
+
+  Remembered areas are dimmed in every mode. A sample pack, *derelict* (grey, for Game tint),
   is included. Scaling is crisp nearest-neighbour by default; Options > Display > Smooth
   scaling turns on bilinear filtering.
 - **Full mouse support**: click to walk (with path preview), click to interact, a right-click

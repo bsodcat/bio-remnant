@@ -22,7 +22,13 @@ from .. import colors as C
 from .. import display, save, textures
 from .. import tiles as T
 from .. import fonts as F
-from ..config import DIFFICULTIES, DIFFICULTY_LABELS
+from ..config import DIFFICULTIES, DIFFICULTY_LABELS, TEXTURE_COLORS
+
+TEXTURE_COLOR_NOTES = {
+    "game": "the game colours your images: draw them white / grey",
+    "lit": "your images' own colours, darkened by the ship's lighting",
+    "flat": "your images' own colours at full brightness where you can see",
+}
 from ..crash import ISSUES_URL, ITCH_URL
 from . import drift
 from .backdrop import Backdrop
@@ -454,6 +460,8 @@ class OptionsScreen(State):
                     Row("Font size" if not self.fonts.info.bitmap else "Font zoom", "font_size",
                         right=f"◄ {self.fonts.size_label()} ►"),
                     Row("Map textures", "texture", right=f"◄ {marquee(s.texture or 'none (font)', 20)} ►"),
+                    Row("Texture colours", "texture_colors",
+                        right=f"◄ {TEXTURE_COLORS.get(s.texture_colors, TEXTURE_COLORS['game']):^14} ►"),
                     Row("Pixel-perfect scaling", "pixel_perfect", right=onoff(s.pixel_perfect)),
                     Row("Smooth scaling (bilinear)", "smooth_scaling", right=onoff(s.smooth_scaling)),
                     Row("CRT shader (Royale-style)", "crt", right=onoff(s.crt)),
@@ -519,7 +527,12 @@ class OptionsScreen(State):
         if key == "font" and enter:
             self.app.push(FontPickerScreen(self.app))
             return
-        if key == "texture":
+        if key == "texture_colors":
+            modes = list(TEXTURE_COLORS)
+            i = modes.index(s.texture_colors) if s.texture_colors in modes else 0
+            s.texture_colors = modes[(i + by) % len(modes)]
+            self.app.audio.play("ui_select")
+        elif key == "texture":
             names = [""] + list(textures.packs())          # rescanned each time: drop one in, press ►
             i = names.index(s.texture) if s.texture in names else 0
             apply_texture(self.app, names[(i + by) % len(names)])
@@ -588,7 +601,7 @@ class OptionsScreen(State):
             self.backdrop.draw(console, self.app.t, current_fonts(self.app).tileset, self.app.sprites)
         else:
             console.clear()
-        w, h = 64, 14                                       # the same for every category
+        w, h = 64, 15                                       # the same for every category
         x, y = (console.width - w) // 2, (console.height - h) // 2
         heading = f"OPTIONS — {self.CATEGORIES[self.category].upper()}" if self.category else "OPTIONS"
         box(console, x, y, w, h, heading, bg=(4, 8, 10))
@@ -602,6 +615,10 @@ class OptionsScreen(State):
             note = (f"{pack.size[0]}x{pack.size[1]} images, {len(pack.codes)} things"
                     + (f" - ignored: {', '.join(pack.unknown)}" if pack.unknown else "")) if pack else \
                 f"a folder of .png images per pack, in {where}"
+            console.print(x + 3, y + h - 3, marquee(note, w - 6), fg=C.UI_DIM)
+        elif self.menu.current and self.menu.current.key == "texture_colors":
+            note = TEXTURE_COLOR_NOTES[self.app.settings.texture_colors
+                                       if self.app.settings.texture_colors in TEXTURE_COLORS else "game"]
             console.print(x + 3, y + h - 3, marquee(note, w - 6), fg=C.UI_DIM)
         console.print(x + 3, y + h - 2, hints.pick("Enter/click choose · ←→ or ◄ ► change · Esc back", "A choose · D-pad ←→ change · B back"), fg=C.UI_DIM)
 

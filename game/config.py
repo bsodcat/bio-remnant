@@ -73,6 +73,12 @@ def make_user_folders() -> None:
         user_dir(name)
 
 
+# Options > Display > Texture colours: whether the game colours the pack's images
+#   game  tinted by the game's palette and lighting (draw the images white / grey)
+#   lit   the images' own colours, darkened by the lighting (and remembered cells dimmed)
+#   flat  the images' own colours, full brightness where you can see (remembered cells dimmed)
+TEXTURE_COLORS = {"game": "Game tint", "lit": "Own + lighting", "flat": "Own, unlit"}
+
 DIFFICULTIES = ["Survivor", "Hardened", "Nightmare"]
 # what the player reads; the names above are what saves and settings store
 DIFFICULTY_LABELS = {"Survivor": "Survivor (Easy)", "Hardened": "Hardened (Medium)",
@@ -87,6 +93,7 @@ class Settings:
     font_size: int = 16             # cell height for TrueType faces
     font_scale: int = 1             # whole-number zoom for bitmap faces
     texture: str = ""               # map texture pack (a folder in textures/), "" = the font
+    texture_colors: str = "game"    # how textures are coloured: TEXTURE_COLORS
     pixel_perfect: bool = False     # integer scaling only (sharper, with black borders)
     smooth_scaling: bool = False    # bilinear filtering when the picture is stretched to the window
                                     # (off = nearest neighbour: crisp pixels at every size)

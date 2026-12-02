@@ -11,9 +11,14 @@ without an image keeps its font glyph. Choose a pack in Options > Display > Map 
                    nothing is stretched: each texture pixel is a whole number of screen pixels
                    (1x-4x, the zoom), always nearest neighbour
     transparency   the image's alpha channel; or magenta (255, 0, 255) as the key colour;
-                   or, for a plain black-and-white image, brightness
-    colour         images are tinted by the game's colours and lighting (tcod multiplies tile
-                   RGB by the cell's foreground), so draw them white / grey
+                   or, for a plain black-and-white (grey) image, brightness. A solid image in
+                   colour is drawn as it is, filling its cell
+    colour         Options > Display > Texture colours (config.TEXTURE_COLORS). "Game tint":
+                   images are tinted by the game's colours and lighting (tcod multiplies tile
+                   RGB by the cell's foreground), so draw them white / grey. "Own + lighting"
+                   and "Own, unlit": the images keep their own colours - the foreground is set
+                   to a plain grey (render.own_colours), only darkening them by the light, or
+                   not at all where you can see. Remembered cells are dimmed in every mode.
 
 How it's drawn: with a pack on, the map is a layer of its own (render.draw_map): a small
 console, one cell per map cell, drawn with map_tileset() - a tileset whose tiles are the
@@ -132,8 +137,10 @@ def _rgba(path: Path) -> np.ndarray:
     if key.any():
         a[key] = 0
         return a
-    # no alpha and no key colour: a white-on-black image, so brightness is coverage
-    lum = (rgb[..., 0] * 299 + rgb[..., 1] * 587 + rgb[..., 2] * 114) // 1000
+    if not ((rgb[..., 0] == rgb[..., 1]) & (rgb[..., 1] == rgb[..., 2])).all():
+        return a                                # coloured and solid: drawn as it is
+    # no alpha, no key colour, no colour: a white-on-black image, so brightness is coverage
+    lum =(rgb[..., 0] * 299 + rgb[..., 1] * 587 + rgb[..., 2] * 114) // 1000
     out = np.zeros_like(a)
     out[..., :3] = 255
     out[..., 3] = lum.astype(np.uint8)

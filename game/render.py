@@ -260,6 +260,8 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None, tileset
     if con is None or (con.width, con.height) != (vw, vh):
         con = tcod.console.Console(vw, vh, order="F")
     con.rgb[:] = small
+    if getattr(settings, "texture_colors", "game") in ("lit", "flat"):
+        own_colours(con, engine)
     _layer = MapLayer(con, textures.map_tileset(tileset), textures.current.size, ZOOM, camera(engine))
     # mark the map area; whatever's drawn over it later (tooltips, the zoom label, dialogs) changes
     # those cells, and finish_frame turns only the untouched ones see-through
@@ -268,7 +270,33 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None, tileset
     hole["bg"] = HOLE
 
 
+MEMORY_SHADE = 0.3      # remembered (explored, out of sight) cells, in own-colour textures
+_SHADE = None           # last _draw_map's per-cell brightness, 0-1 (same shape as the view)
+
+
+def own_colours(con, engine) -> None:
+    """Texture colours "lit" / "flat": cells showing one of the pack's images get a grey
+    foreground - just how bright the cell is - instead of the game's colour, so tcod's
+    tile-times-foreground keeps the image's own colours. Font glyphs (things without art) keep
+    the game's colours; they're white masks and would lose their meaning otherwise."""
+    if _SHADE is None or textures.current is None:
+        return
+    rgb = con.rgb
+    w, h = min(rgb.shape[0], _SHADE.shape[0]), min(rgb.shape[1], _SHADE.shape[1])
+    cells = rgb[:w, :h]
+    k = _SHADE[:w, :h].copy()
+    p = engine.player
+    x0, y0 = camera(engine)
+    px, py = p.x - x0, p.y - y0
+    if p.crouched and not p.in_vent and not p.hidden_in and 0 <= px < w and 0 <= py < h:
+        k[px, py] *= CROUCH_SHADE                       # still shows you're low
+    art = (cells["ch"] >= textures.PUA) & (cells["ch"] < textures.PUA + len(textures.THINGS))
+    grey = np.repeat((k * 255).astype(np.uint8)[..., None], 3, -1)
+    cells["fg"][art] = grey[art]
+
+
 def _draw_map(console, engine, t: float, settings, hover=None, path=None) -> None:
+    global _SHADE
     d, p = engine.deck, engine.player
     x0, y0 = camera(engine)
     vw, vh = view_cells()
@@ -297,6 +325,11 @@ def _draw_map(console, engine, t: float, settings, hover=None, path=None) -> Non
     out["ch"] = np.where(vis | mem, textures.tile_glyphs(tiles, g["ch"]), ord(" "))
     out["fg"] = np.where(vis[..., None], lit_fg, np.where(mem[..., None], mem_fg, 0)).astype(np.uint8)
     out["bg"] = np.where(vis[..., None], lit_bg, np.where(mem[..., None], mem_bg, 0)).astype(np.uint8)
+    # how bright each cell is, for textures in their own colours (own_colours): lighting, or
+    # (flat) full where you can see; remembered cells dim either way, so you can tell them apart
+    flat = getattr(settings, "texture_colors", "game") == "flat"
+    seen_k = np.ones_like(light) if flat else np.clip(0.3 + light * 1.35, 0.3, 1.0)
+    _SHADE = np.where(vis, seen_k, np.where(mem, MEMORY_SHADE, 0.0)).astype(np.float32)
 
     # space outside the hull: a slow starfield behind the viewports
     void = tiles == T.VOID
@@ -314,6 +347,9 @@ def _draw_map(console, engine, t: float, settings, hover=None, path=None) -> Non
         seen = engine.seen_ducts[xs, ys] if engine.seen_ducts is not None else duct
         out["fg"] = (out["fg"] * 0.35).astype(np.uint8)
         out["bg"] = (out["bg"] * 0.35).astype(np.uint8)
+        _SHADE *= 0.35
+        _SHADE[duct] = 0.45
+        _SHADE[seen] = 0.75
         out["ch"][duct] = ord(textures.glyph("duct", "░"))
         out["fg"][duct] = (55, 55, 75)
         out["bg"][duct] = (12, 12, 18)
@@ -325,6 +361,7 @@ def _draw_map(console, engine, t: float, settings, hover=None, path=None) -> Non
         out["ch"][grate] = ord(textures.glyph("vent", "≡"))
         out["fg"][grate] = GRATE_FG
         out["bg"][grate] = GRATE_BG
+        _SHADE[grate] = 1.0
 
     console.rgb[VIEW_X:VIEW_X + vw, VIEW_Y:VIEW_Y + vh] = out
 

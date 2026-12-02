@@ -6,7 +6,9 @@
 Every image is 16 x 32 pixels (2x the default 8x16 cell) in greys with alpha. The game tints
 tiles by its own colours and lighting (tcod multiplies tile RGB by the cell's foreground), so
 a bulkhead stays steel-blue, the terminal amber, the Remnant sickly green; the art only adds
-shape: panel seams, rivets, grates, pipes. Things left out fall back to the font.
+shape: panel seams, rivets, grates, pipes. Things left out fall back to the font. (It's made
+for Options > Display > Texture colours = Game tint; a pack painted in its own colours is meant
+for "Own + lighting" or "Own, unlit".)
 
 --preview also writes a contact sheet: every image tinted with its in-game colours.
 """
