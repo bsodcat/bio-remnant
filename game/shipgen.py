@@ -100,6 +100,7 @@ class Gen:
         self.cy = H // 2
         self.hubs: list[tuple[int, int]] = []
         self.landmarks: dict[str, Room] = {}
+        self.cabins: list[Room] = []               # the dorm wing's cabins (Gen.dorms)
         self.leaves: list = []
         self.parent: dict[int, int] = {}       # room -> room it was connected through (-1 = corridor)
 
@@ -151,9 +152,38 @@ class Gen:
             if extra.get("hidden"):
                 self.seal(room, name)
             self.landmarks[key] = room
+        self.dorms()
         for room in list(self.landmarks.values()):
             if room.block == "fixed" and not self.door_spots(room, self.is_corridor):
                 self.connector(room)
+
+    def dorms(self) -> None:
+        """The dorm wing (layout `dorms`): a narrow hall named as an area, and small cabins packed
+        along both sides of it, one bulkhead apart. Each cabin is its own room ("cabin", block
+        "dorm"); plan_a names them after the crew. A cabin squeezed out by something already
+        there is simply left as bulkhead."""
+        spec = self.bp.get("dorms")
+        if not spec:
+            return
+        d, rng = self.d, self.rng
+        x0, x1, hy = spec["hall"]
+        hall = np.zeros((W, H), bool)
+        hall[x0:x1 + 1, hy] = True
+        m = self.paint(hall)
+        d.area_id[m] = len(d.area_names)
+        d.area_names.append(spec["name"])
+        lo, hi = spec["widths"]
+        for y0, y1 in spec["rows"]:
+            x = x0 + 1
+            while x + lo - 1 <= x1:
+                w = min(rng.randint(lo, hi), x1 - x + 1)
+                mask = np.zeros((W, H), bool)
+                mask[x:x + w, y0:y1 + 1] = True
+                if not (mask & ~self.free()).any():
+                    room = self.add_room(mask, "dorm")
+                    room.kind, room.name = "cabin", "Cabin"
+                    self.cabins.append(room)
+                x += w + 1
 
     def is_corridor(self, x: int, y: int) -> bool:
         return self.d.tiles[x, y] == T.CORRIDOR
@@ -493,6 +523,11 @@ class Gen:
         if k == "quarters":
             self.scatter(room, T.BUNK, rng.randint(2, 2 + n))
             self.scatter(room, T.LOCKER, rng.randint(1, 3))
+        elif k == "cabin":                       # a dorm cabin: one bunk, one locker, maybe a desk
+            self.scatter(room, T.BUNK, 1)
+            self.scatter(room, T.LOCKER, 1)
+            if rng.random() < 0.4:
+                self.scatter(room, T.DESK, 1)
         elif k in ("mess", "rec"):
             mids = [c for c in self.middle_cells(room) if (c[0] + c[1]) % 3 == 0]
             self.scatter(room, T.TABLE, 2 + n, mids)
@@ -954,6 +989,20 @@ def finish(g: Gen, n_drones: int, avoid=None, vents: int = 14) -> None:
                     t[x, y] = T.WINDOW
 
 
+def name_cabins(g: Gen, crew: dict) -> None:
+    """Each dorm cabin belongs to someone aboard (not the captain - they have their own
+    quarters): "Reyes's Cabin", on the door too. Spares are just numbered."""
+    roles = [r for r in crew if r != "captain"]
+    g.rng.shuffle(roles)
+    cabins = [r for r in g.cabins if r.kind != "void"]
+    for i, room in enumerate(sorted(cabins, key=lambda r: (r.y0, r.x0))):
+        name = f"{lore.surname(crew[roles[i]])}'s Cabin" if i < len(roles) else f"Spare Cabin {i + 1}"
+        room.name = name
+        room.owner = roles[i] if i < len(roles) else None       # type: ignore[attr-defined]
+        for pos in room.doors:
+            g.d.doors[pos].label = name
+
+
 def stock_hidden(g: Gen, crew: dict, role: str) -> None:
     """Sealed compartments: someone hid here, or stashed something. Worth the crawl."""
     rng = g.rng
@@ -963,7 +1012,7 @@ def stock_hidden(g: Gen, crew: dict, role: str) -> None:
         stash = rng.sample(["medkit", "battery", "emp", "fuel", "flare", "noisemaker"], 2)
         if rng.random() < 0.5:
             g.place_body(room, [(k, 1) for k in stash],
-                         note=lore.body_note(rng, crew, role, rng.choice(lore.HIDEOUT_NOTES)),
+                         note=lore.hideout_note(rng, crew, role),
                          name="body of a stowaway" if room.kind == "cache" else "body of a researcher")
         else:
             for k in stash:
@@ -1077,6 +1126,7 @@ def plan_a(rng, crew, diff, codes, pads) -> Deck:
         d.doors[pos].code = codes["armory"]
     fore = d.arrive["B"]
     finish(g, DRONES[diff][0])
+    name_cabins(g, crew)
     g.terminal(captain, "CAPTAIN'S TERMINAL", lore.captain_logs(rng, crew, codes["override"]), locked=True)
     g.place_item(captain, "medkit")
     g.place_item(armory, "flamer")

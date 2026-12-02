@@ -29,7 +29,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           pyinstaller --noconfirm --onefile --name bio-remnant \
-            --add-data fonts:fonts --add-data audio:audio main.py
+            --add-data fonts:fonts --add-data audio:audio --add-data textures:textures main.py
           tar -czf bio-remnant-${{ matrix.name }}.tar.gz -C dist bio-remnant
 
       - name: Build Mac
@@ -37,7 +37,7 @@ jobs:
         run: |
           pyinstaller --noconfirm --windowed --name bio-remnant \
             --icon docs/favicon.ico \
-            --add-data fonts:fonts --add-data audio:audio main.py
+            --add-data fonts:fonts --add-data audio:audio --add-data textures:textures main.py
           ditto -c -k --keepParent dist/bio-remnant.app bio-remnant-${{ matrix.name }}.zip
 
       - uses: actions/upload-artifact@v6

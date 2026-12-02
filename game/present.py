@@ -72,6 +72,9 @@ class Presenter:
         self.targets: dict = {}                   # name -> (size, texture)
         self.mesh_key = None
         self.mesh = None
+        self.filter = None                        # scale mode for the final stretch (present)
+        self.layer_tileset = None                 # the textured map's tileset + its renderer
+        self.layer_render = None
 
     # ---------------------------------------------------------------- resources
     def target(self, name: str, w: int, h: int, scale_linear: bool = True):
@@ -120,13 +123,18 @@ class Presenter:
         self.renderer.geometry(tex, xy, colour, uv, idx)
 
     # ---------------------------------------------------------------- frames
-    def present(self, console, tileset, sprites, integer_scaling: bool, crt: bool) -> bool:
-        """Draw this frame by hand if it needs it. False = use Context.present instead."""
+    def present(self, console, tileset, sprites, integer_scaling: bool, crt: bool, smooth: bool = True,
+                layer=None) -> bool:
+        """Draw this frame by hand if it needs it. False = use Context.present instead.
+        smooth=False (Options > Display > Smooth scaling off) always draws by hand, so the picture
+        is stretched to the window nearest-neighbour: crisp pixels, no bilinear blur.
+        layer (render.MapLayer) is the textured map, drawn under the console (see draw_layer)."""
         import tcod.render
         import tcod.sdl.render as R
         r = self.renderer
-        if r is None or not (sprites or crt):
+        if r is None or not (sprites or crt or not smooth or layer):
             return False
+        self.filter = R.ScaleMode.LINEAR if smooth else R.ScaleMode.NEAREST
         if self.tileset is not tileset:
             atlas = tcod.render.SDLTilesetAtlas(r, tileset)          # tcod: glyph atlas texture
             self.console_render = tcod.render.SDLConsoleRender(atlas)
@@ -135,11 +143,15 @@ class Presenter:
         self.console_px = (W, H)
         tex = self.console_render.render(console)                    # tcod: console -> texture
         picture = tex
-        if sprites:
+        if sprites or layer:
             picture = self.target("picture", W, H)
             with r.set_render_target(picture):
-                tex.blend_mode = R.BlendMode.NONE
-                r.copy(tex)
+                r.draw_color = (0, 0, 0, 255)
+                r.clear()
+                if layer:
+                    self.draw_layer(layer, tileset)
+                tex.blend_mode = R.BlendMode.BLEND if layer else R.BlendMode.NONE
+                r.copy(tex)                     # the map area is see-through where the map shows
                 r.draw_blend_mode = R.BlendMode.BLEND
                 for sprite in sprites:
                     sprite.draw(r, tex, console)
@@ -154,7 +166,7 @@ class Presenter:
         r.clear()
         picture.blend_mode = R.BlendMode.BLEND
         if not crt:
-            picture.scale_mode = R.ScaleMode.LINEAR
+            picture.scale_mode = self.filter
             r.copy(picture, dest=(dx, dy, dw, dh))
             self.view = (dx, dy, dw, dh, 0.0)
         else:
@@ -164,11 +176,43 @@ class Presenter:
         self.active = True
         return True
 
+    def draw_layer(self, layer, font) -> None:
+        """The textured map: its console drawn with its own tileset (one texture per cell, at the
+        pack's image size), scaled by the zoom - a whole number, nearest neighbour - into the map
+        area, clipped to it. Texture pixels never take the font cell's shape."""
+        import tcod.render
+        import tcod.sdl.render as R
+        from . import render as G
+        r = self.renderer
+        if self.layer_tileset is not layer.tileset:
+            atlas = tcod.render.SDLTilesetAtlas(r, layer.tileset)
+            self.layer_render = tcod.render.SDLConsoleRender(atlas)
+            self.layer_tileset = layer.tileset
+        ltex = self.layer_render.render(layer.console)
+        ltex.scale_mode = R.ScaleMode.NEAREST
+        ltex.blend_mode = R.BlendMode.NONE
+        v = int(255 * max(0.0, min(1.0, layer.veil)))       # dialogs dim the map too
+        ltex.color_mod = (v, v, v)
+        cw, ch = font.tile_width, font.tile_height
+        z = max(1, int(layer.z))
+        vx, vy = G.VIEW_X * cw + G.SHAKE[0] * cw, G.VIEW_Y * ch + G.SHAKE[1] * ch
+        vw, vh = G.VIEW_W * cw, G.VIEW_H * ch
+        sw, sh = min(ltex.width, -(-vw // z)), min(ltex.height, -(-vh // z))
+        dw, dh = min(sw * z, vw), min(sh * z, vh)          # the last cell may be cut off
+        sw, sh = -(-dw // z), -(-dh // z)
+        r.copy(ltex, source=(0, 0, sw, sh), dest=(vx, vy, sw * z, sh * z))
+        if sw * z > dw or sh * z > dh:                     # trim the overhang back to the view
+            r.draw_color = (0, 0, 0, 255)
+            if sw * z > dw:
+                r.fill_rect((vx + dw, vy, sw * z - dw, sh * z))
+            if sh * z > dh:
+                r.fill_rect((vx, vy + dh, sw * z, sh * z - dh))
+
     def draw_crt(self, picture, W: int, H: int, dx: int, dy: int, dw: int, dh: int) -> None:
         import tcod.sdl.render as R
         r = self.renderer
         self.curved_mesh(dx, dy, dw, dh)
-        picture.scale_mode = R.ScaleMode.LINEAR
+        picture.scale_mode = self.filter                 # the bloom below stays soft either way
         # the picture, curved; then again on top, additively, to make up for the mask's darkening
         picture.blend_mode = R.BlendMode.BLEND
         self.draw_mesh(picture, 1.0)

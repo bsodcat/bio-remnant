@@ -150,8 +150,9 @@ class TerminalScreen(State):
             self.t_shown = self.app.t
         chars = int((self.app.t - self.t_shown) * 400)
         self.view.draw(console, x + 52, y + 3, w - 56, h - 6, fg=C.TERM_FG, chars=chars)
-        if int(self.app.t * 2) % 2:
-            console.print(x + 52, y + h - 3, "█", fg=C.TERM_FG, bg=C.TERM_BG)
+        end = self.view.end                              # just after the last character typed
+        if end and int(self.app.t * 2) % 2:
+            console.print(*end, "█", fg=C.TERM_FG, bg=C.TERM_BG)
         console.print(x + 2, y + h - 2, hints.pick("↑↓/mouse select · Enter open · wheel scroll · Esc log off · ",
                                               "D-pad select · A open · right stick scroll · B log off · ")
                                    + "ship time is running", fg=C.TERM_DIM, bg=C.TERM_BG)

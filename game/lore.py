@@ -194,13 +194,17 @@ def ambient(rng: random.Random, c: dict[str, str], room: str, k: int) -> list[tu
     return out
 
 
+# notes on bodies in vent-only hidden rooms (hideout_note): crew surnames by role, {me}, and
+# {first} = another crew member's first name
 HIDEOUT_NOTES = [
     "Nobody checks the crawlspaces. I've got water, a light, and the grate wedged shut. "
-    "It can't smell me up here. I hope.",
-    "Day four in the void. I hear it in the ducts at night, passing. It never stops at my grate. Yet.",
-    "Moved the good supplies up here before the lockdown. If you found this, you crawled too. Take it.",
-    "Company manifest says this compartment doesn't exist. Good. Neither do I, as far as they know.",
+    "I have a nitrogen tank slowly opened near the vent, It can't smell me up here, It can't.",
+    "Day four in the void. I hear it in the ducts at night, passing. It doesn't make much noise anymore.",
+    "The screams are fewer and farther between, I took a soccer ball from {first}'s room, Nik is my friend now.",
+    "Moved the good supplies up here before the lockdown. If you found this, don't stay too long.",
+    "Company manifest says this compartment doesn't exist. Good. Neither do I, as far as It knows.",
     "I keep the light off. The thing sees the glow through the grate slats. Learned that the hard way.",
+    "It doesn't react to extreme cold, but it doesn't like heat. The stun baton does nothing, it just angers it.",
 ]
 
 
@@ -212,6 +216,17 @@ def pad_title(name: str, kind: str, text: str) -> str:
 
 def body_note(rng, c, role: str, text: str) -> tuple[str, str]:
     return (pad_title(c[role], "personal datapad", text), text)
+
+
+def hideout_note(rng, c, role: str) -> tuple[str, str]:
+    """A HIDEOUT_NOTES entry, filled in: crew surnames by role, {me}, and {first} - the first name
+    of someone else aboard. Names come from their own generator, so the ship's dice don't move."""
+    text = rng.choice(HIDEOUT_NOTES)
+    pick = random.Random(f"{c[role]}|{text}")
+    other = pick.choice([r for r in c if r != role])
+    fill = {r: surname(name) for r, name in c.items()}
+    fill.update(me=surname(c[role]), first=c[other].split()[0])
+    return body_note(rng, c, role, text.format(**fill))
 
 
 # ---------------------------------------------------------------------- personal datapads
@@ -230,34 +245,42 @@ def body_note(rng, c, role: str, text: str) -> tuple[str, str]:
 
 SCIENTIST = [
     "The specimen continues to demonstrate cellular regeneration at a rate previously thought "
-    "impossible.\n"
+    "impossible.",
     "We have observed complete reconstruction of damaged tissue within minutes. More concerning "
     "is its apparent ability to reproduce the structural properties of foreign biological "
-    "material.\n"
-    "Yesterday, a tissue sample was exposed to a human blood specimen.\n"
-    "This morning, the sample had developed something resembling a vascular system.\n"
+    "material.",
+    "Yesterday, a tissue sample from the moon below was tested against human blood, even though I explicitly told "
+    "{surname} not to use our own blood and use the mice instead, he was so excited he forgot to log the tools out.",
+    "This morning, the sample had developed something resembling a vascular system, however it consumed the way a slime "
+    "mold would, but there was no reaction to external stimuli, it only reacted to protiens enriched in an oxygen environment.\n"
     "Dr. {surname} believes this is merely an adaptive response.\n"
-    "I am less convinced.\n"
+    "I am less convinced. Our deadline was pulled and we have 2 cycles to turn around and head back. I don't want to bother "
+    "the commander with this but I should've told them about its resistance to cryogenics, we don't have long term storage "
+    "for this thing in the 30 month journey back, I don't know what to do.",
     "I have requested that we discontinue live exposure testing.",
     ("Private research log - medical ward",
-     "We found the remains of the missing personnel in the specimen's chamber.\n"
-     "Or what I assume were their remains.\n"
-     "There were no bones. No identifiable organs. Only a mass of tissue arranged into something "
-     "vaguely human.\n"
-     "It had faces.\n"
-     "Not complete faces. Impressions. Half-formed mouths. Eyes that had never finished "
-     "developing.\n"
+     "I found the remains of the missing personnel in the specimen's chamber.\n"
+     "They were discovered in the vents outside the captains quarters, obviously everyones on their toes. "
+     "We held a couple people in the brig for hiding medical supplies and makeshift emps in their rooms. "
+     "Anyways, my analysis was that whatever kind of biology we're looking at here is agressive, the "
+     "way it tore through bone like it was butter, comeplete dissregard for the size and shape of artaries.\n"
+     "There were no identifable limbs. No real organs. It was a mass of human tissue glued together by green something, "
+     "only vaguely human. After we quarentied the area, I held a sample myself, "
+     "after awhile the green resin like substance fell apart. I never did find out why.\n"
+     "It had faces. It had her face.\n"
+     "Not complete faces. A jaw, bones in impossible shapes, there was something keeping it alive. "
+     "Something inteligent.\n"
      "One of them was speaking.\n"
      "I recognized the voice.\n"
      "It belonged to Dr. {scientist3}.\n"
-     "He has been missing for six days."),
+     "He's been missing for six days."),
 ]
 
 SECURITY = [
     ("Maintenance report",
      "I don't care what the science team says.\n"
-     "Something is moving in the ventilation shafts.\n"
-     "I heard it last night. Three knocks, then scratching. I called engineering, but they said "
+     "Something is running through the ventilation shafts.\n"
+     "I heard it last night. Three bangs, then a hiss. I called engineering, but they said "
      "the Custodians had already inspected the ducts.\n"
      "Funny thing is, when I checked the maintenance report, there was no inspection scheduled.\n"
      "I asked {custodian} about it.\n"
@@ -336,15 +359,15 @@ MECHANIC = [
     ("Unsent message",
      "I think it remembers them.\n"
      "Not their memories. Not their thoughts.\n"
-     "Something deeper.\n"
-     "It has started reproducing sounds recorded throughout the station. Conversations. Emergency "
-     "announcements. Personal messages.\n"
-     "Last night, I heard my wife calling my name from the ventilation system.\n"
-     "My wife died eleven years ago.\n"
-     "I checked the recording archives.\n"
-     "There was no recording of her voice.\n"
-     "I don't think it is imitating us anymore.\n"
-     "I think it is trying to communicate."),
+     "It mimics them, Its getting better at it.\n"
+     "When I saw them pick up {engineer}'s body, I swear I saw something I-\n"
+     "It has started recreating sounds recorded throughout the station. Conversations. Emergency "
+     "announcements. Personal logs.\n"
+     "Last night, I heard my wife calling my name through my wall, theres just empty space out there.\n"
+     "My wife died eleven years ago!\n"
+     "I checked the recording archives inside my room. And exterior cameras.\n"
+     "There was no recording of her voice. Nothing out there.\n"
+     "I can't stay here anymore."),
 ]
 
 PERSONAL: dict[str, list] = {

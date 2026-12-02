@@ -19,7 +19,7 @@ from .. import hints
 from .scroll import marquee
 from .. import NAME, __version__
 from .. import colors as C
-from .. import display, save
+from .. import display, save, textures
 from .. import tiles as T
 from .. import fonts as F
 from ..config import DIFFICULTIES, DIFFICULTY_LABELS
@@ -74,6 +74,7 @@ You are the last living crew member aboard the {p|DSV CALDERA VANE}. Something t
   {k|Z}                         skip 10 seconds (stops if anything happens)
   {k|Mouse left-click}          walk there (or use the thing if you're next to it)
   {k|Mouse right-click}         context menu: sneak there, throw here, examine...
+  {k|Mouse wheel / + -}         zoom the map in and out (1x-4x); {k|0} or {k|[ RESET ]} goes back to 1x
 
 {h|DOING}
   {k|E / Enter}    interact: doors, terminals, lockers, vents, lifts, bodies, consoles
@@ -452,7 +453,9 @@ class OptionsScreen(State):
                     Row(hints.pick("Font  (Enter: list)", "Font  (A: list)"), "font", right=f"◄ {s.font} ►"),
                     Row("Font size" if not self.fonts.info.bitmap else "Font zoom", "font_size",
                         right=f"◄ {self.fonts.size_label()} ►"),
+                    Row("Map textures", "texture", right=f"◄ {marquee(s.texture or 'none (font)', 20)} ►"),
                     Row("Pixel-perfect scaling", "pixel_perfect", right=onoff(s.pixel_perfect)),
+                    Row("Smooth scaling (bilinear)", "smooth_scaling", right=onoff(s.smooth_scaling)),
                     Row("CRT shader (Royale-style)", "crt", right=onoff(s.crt)),
                     Row("Start maximised", "maximized", right=onoff(s.maximized))]
         elif self.category == "effects":
@@ -516,7 +519,12 @@ class OptionsScreen(State):
         if key == "font" and enter:
             self.app.push(FontPickerScreen(self.app))
             return
-        if key == "font":
+        if key == "texture":
+            names = [""] + list(textures.packs())          # rescanned each time: drop one in, press ►
+            i = names.index(s.texture) if s.texture in names else 0
+            apply_texture(self.app, names[(i + by) % len(names)])
+            self.app.audio.play("ui_select")
+        elif key == "font":
             names = list(F.faces())
             i = names.index(s.font) if s.font in names else 0
             apply_font(self.app, names[(i + by) % len(names)])
@@ -580,7 +588,7 @@ class OptionsScreen(State):
             self.backdrop.draw(console, self.app.t, current_fonts(self.app).tileset, self.app.sprites)
         else:
             console.clear()
-        w, h = 64, 13                                       # the same for every category
+        w, h = 64, 14                                       # the same for every category
         x, y = (console.width - w) // 2, (console.height - h) // 2
         heading = f"OPTIONS — {self.CATEGORIES[self.category].upper()}" if self.category else "OPTIONS"
         box(console, x, y, w, h, heading, bg=(4, 8, 10))
@@ -588,6 +596,13 @@ class OptionsScreen(State):
         err = self.fonts.error
         if err:
             console.print(x + 3, y + h - 3, marquee(err, w - 6), fg=C.WARN)
+        elif self.menu.current and self.menu.current.key == "texture":
+            where = textures.folders()[0]
+            pack = self.fonts.pack
+            note = (f"{pack.size[0]}x{pack.size[1]} images, {len(pack.codes)} things"
+                    + (f" - ignored: {', '.join(pack.unknown)}" if pack.unknown else "")) if pack else \
+                f"a folder of .png images per pack, in {where}"
+            console.print(x + 3, y + h - 3, marquee(note, w - 6), fg=C.UI_DIM)
         console.print(x + 3, y + h - 2, hints.pick("Enter/click choose · ←→ or ◄ ► change · Esc back", "A choose · D-pad ←→ change · B back"), fg=C.UI_DIM)
 
 
@@ -601,15 +616,24 @@ def current_fonts(app) -> F.FontManager:
 def apply_font(app, face: str, size: int | None = None, scale: int | None = None) -> F.FontManager:
     """Switch the whole window to another font, live, and remember it."""
     s = app.settings
-    fm = F.FontManager(face, s.font_size if size is None else size, s.font_scale if scale is None else scale)
+    fm = F.FontManager(face, s.font_size if size is None else size, s.font_scale if scale is None else scale,
+                       s.texture)
     try:
         app.context.change_tileset(fm.tileset)          # tcod: hot-swap the font
     except Exception as e:
         fm.error = f"Couldn't switch font: {e}"
     app.fonts = fm
+    textures.current = fm.pack                          # the map draws with the pack's images
     s.font, s.font_size, s.font_scale = fm.face, fm.size, fm.scale
     s.save()
     return fm
+
+
+def apply_texture(app, name: str) -> F.FontManager:
+    """Switch map textures (rebuilds the tileset with the pack added); "" = none."""
+    app.settings.texture = name
+    s = app.settings
+    return apply_font(app, s.font, s.font_size, s.font_scale)
 
 
 FONT_SAMPLE = ("The Remnant is in the vents.  0123456789",

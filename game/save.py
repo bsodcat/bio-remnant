@@ -6,16 +6,27 @@ graph, light maps, noise generator) when pickled and rebuild them on first use.
 from __future__ import annotations
 
 import pickle
+import shutil
 import zlib
 from datetime import datetime
 
-from .config import data_dir
+from .config import data_dir, user_dir
 
 MAGIC = b"BIOR1"
 
 
 def path():
-    return data_dir() / "station.sav"
+    """saves/station.sav next to the game. A save from before 0.7.0 (in the data folder) is
+    copied over the first time, and the old file is left where it was."""
+    new = user_dir("saves") / "station.sav"
+    if not new.exists():
+        old = data_dir() / "station.sav"
+        if old.exists() and old != new:
+            try:
+                shutil.copy2(old, new)          # keeps the date shown under Continue
+            except OSError:
+                return old
+    return new
 
 
 def exists() -> bool:

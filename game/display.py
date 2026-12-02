@@ -26,9 +26,11 @@ EXTRA_GLYPHS = "¡¤¥§±²¶·ÄÖ÷ΔΘΣΦΨΩδλπ—•⁞ⁿ←↑→↓
 def load_fonts(settings: Settings):
     """A fonts.FontManager for the font in `settings`. Anything it had to correct (an old
     settings file, a font that's gone) is written back to `settings`."""
+    from . import textures
     from .fonts import FontManager
-    fm = FontManager(settings.font, settings.font_size, settings.font_scale)
+    fm = FontManager(settings.font, settings.font_size, settings.font_scale, settings.texture)
     settings.font, settings.font_size, settings.font_scale = fm.face, fm.size, fm.scale
+    textures.current = fm.pack                      # the map draws with the pack's images
     return fm
 
 

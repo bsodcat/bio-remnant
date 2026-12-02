@@ -38,6 +38,7 @@ import numpy as np
 import tcod
 import tcod.tileset
 
+from . import textures
 from .fonfile import FntFont, dot_matrix, read_fon
 
 DEFAULT_FACE = "Classic Console"
@@ -72,9 +73,10 @@ HOME = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__
 
 
 def user_font_dirs() -> list[Path]:
-    from .config import data_dir
-    dirs = [HOME / "fonts", data_dir() / "fonts"]
-    return [d for d in dirs if d.is_dir()]
+    """fonts/ next to the game (config.user_dir), plus the old spot in the data folder."""
+    from .config import data_dir, user_dir
+    dirs = [user_dir("fonts"), data_dir() / "fonts"]
+    return list(dict.fromkeys(d for d in dirs if d.is_dir()))
 
 
 def game_glyphs() -> set[int]:
@@ -290,7 +292,7 @@ class FontManager:
     """Builds the tileset for one face at one size (TrueType) or zoom (bitmap). A face that
     fails to load falls back to Classic Console 16 and leaves the reason in `error`."""
 
-    def __init__(self, face: str = DEFAULT_FACE, size: int | None = None, scale: int = 1):
+    def __init__(self, face: str = DEFAULT_FACE, size: int | None = None, scale: int = 1, texture: str = ""):
         if face in LEGACY:
             face, size = DEFAULT_FACE, LEGACY[face]
         self.face = face if face in faces() else DEFAULT_FACE
@@ -305,6 +307,10 @@ class FontManager:
             self.error = f"Couldn't load '{self.face}': {e}"
             self.face, self.size, self.scale = DEFAULT_FACE, DEFAULT_SIZE, 1
             self.tileset = self.build()
+        # map textures ride along on the font's tileset (game/textures.py)
+        self.pack, terr = textures.apply(self.tileset, texture)
+        self.texture = texture if self.pack is not None else ""
+        self.error = self.error or terr
 
     @property
     def info(self) -> Face:

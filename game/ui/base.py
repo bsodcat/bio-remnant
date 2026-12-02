@@ -56,6 +56,15 @@ def wheel_lines(event: tcod.event.MouseWheel) -> int:
     return -int(y)
 
 
+def mouse_fpos(event) -> tuple[float, float] | None:
+    """The mouse's exact (fractional) console position - for the textured map, whose cells don't
+    line up with console cells."""
+    pos = getattr(event, "position", None)
+    if pos is None:
+        return None
+    return float(pos[0]), float(pos[1])
+
+
 def mouse_pos(event) -> tuple[int, int] | None:
     pos = getattr(event, "integer_position", None)
     if pos is None:
@@ -83,9 +92,14 @@ def box(console: tcod.console.Console, x: int, y: int, w: int, h: int, title: st
 
 def shade(console: tcod.console.Console, k: float = 0.45) -> None:
     """Darken everything already drawn (dialogs over the game). tcod: console.rgb is numpy."""
-    rgb = console.rgb
+    from .. import render
+    keep = render.holes(console)              # the textured map shows through these: dim the
+    rgb = console.rgb                         # map layer itself instead
     rgb["fg"] = (rgb["fg"] * k).astype("u1")
     rgb["bg"] = (rgb["bg"] * k).astype("u1")
+    if keep.any():
+        rgb["bg"][keep] = render.HOLE
+        render.dim_layer(k)
 
 
 def live_banner(console, t: float, clock: str) -> None:
@@ -372,6 +386,7 @@ class TextView:
     lines: list = field(default_factory=list)
     rect: tuple = (0, 0, 0, 0)
     rich: bool = False                  # text has {tag|colour} markup (see TAG_COLOURS)
+    end: tuple | None = None            # set by draw: the cell after the last character drawn
 
     def set(self, text: str, width: int) -> None:
         self.text, self.width = text, width
@@ -401,12 +416,17 @@ class TextView:
         return self.scroll != before
 
     def draw(self, console, x: int, y: int, w: int, h: int, fg=C.UI_TEXT, chars: int | None = None) -> None:
+        """Draw the visible lines; with `chars`, only that many characters (typing out). Leaves
+        `end` at the cell just after the last character drawn - where a terminal's cursor sits -
+        or None when that spot is scrolled out of view."""
         if w != self.width:
             keep = self.scroll
             self.set(self.text, w)
             self.scroll = keep
         self.rect = (x, y, w, h)
+        self.end = None
         shown = 0
+        typing = False                                   # stopped part way through the text
         for i in range(h):
             j = self.scroll + i
             if j >= len(self.lines):
@@ -417,13 +437,28 @@ class TextView:
                 for run, colour in line:
                     console.print(cx, y + i, run, fg=colour or fg)
                     cx += len(run)
+                self.end = (cx, y + i)
                 continue
             if chars is not None:
                 if shown >= chars:
+                    typing = True
+                    if i > 0:                            # the newline is typed: next line's start
+                        self.end = (x, y + i)
                     break
+                full = len(line)
                 line = line[: max(0, chars - shown)]
-                shown += len(self.lines[j]) + 1
+                shown += full + 1
+                typing = len(line) < full
             console.print(x, y + i, line, fg=fg)
+            self.end = (x + len(line), y + i)
+            if typing:
+                break
+        if self.end is not None:
+            last = self.scroll + (self.end[1] - y)
+            if not typing and last < len(self.lines) - 1:
+                self.end = None                          # the text runs on below the window
+            elif self.end[0] >= x + w:                   # a full line: the cursor wraps
+                self.end = (x, self.end[1] + 1) if self.end[1] + 1 < y + h else None
         if len(self.lines) > h:
             scrollbar(console, x + w, y, h, self.scroll, len(self.lines))
 

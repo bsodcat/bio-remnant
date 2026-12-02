@@ -67,9 +67,9 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Tests (headless, ~30 s): `python -m unittest discover -s tests`
+Tests (headless, ~45 s): `python -m unittest discover -s tests`
 
-Settings, the save file and `crash.log` live in `%APPDATA%\BIO-REMNANT` on Windows and `~/.bio-remnant` on Mac and Linux.
+Your save, map texture packs and extra fonts live in `saves/`, `textures/` and `fonts/` next to the game (if that folder isn't writable, they go in the settings folder instead). A save from an older version is copied over automatically. Settings and `crash.log` live in `%APPDATA%\BIO-REMNANT` on Windows and `~/.bio-remnant` on Mac and Linux.
 
 The screenshots and GIFs are rendered headless from the real game screens (no window, no sound):
 `python tools/screenshots.py`, `tools/explore_gif.py`, `tools/chase_gif.py` and
@@ -88,9 +88,11 @@ The screenshots and GIFs are rendered headless from the real game screens (no wi
 - **Hidden rooms**: every deck has sealed compartments with no door. Only a vent grate leads
   in, and they're missing from the deck schematic. Stowaways' stashes are inside, and so is a
   science blister on Engineering that someone wanted kept quiet.
+- **Crew Dorms**: a wing of cramped cabins on the Command deck, each with its owner's name on it.
 - **The Remnant**: roams, investigates sounds, hunts on sight, searches lockers, crawls through
-  the ducts (a two-layer pathfinding graph), flees from fire, and follows you between decks.
-  A "director" keeps it from ever staying away too long.
+  the ducts (a two-layer pathfinding graph), and follows you between decks. A "director" keeps
+  it from ever staying away too long. Burn it and it hides in the vents for a few minutes,
+  slinking off to another vent if you come near.
 - **Stealth**: light-based visibility (lamps, flares, your flashlight), stance, cover, desks to
   crawl under, lockers with breath-holding, and noise that travels by path through the deck
   (closed doors muffle it). There are HUD meters for noise and how visible you are, plus noise
@@ -117,6 +119,14 @@ The screenshots and GIFs are rendered headless from the real game screens (no wi
 - **Save stations only** (☼). A self-destruct countdown with klaxon lighting, and two endings.
   The klaxon's flashing can be turned off in Options (Self-destruct flashing).
 - **Controller support** with a radial menu and button remapping (see above).
+- **Map zoom** from 1x to 4x: mouse wheel over the map or `+` / `-`; `0` or `[ RESET ]` goes back.
+- **Map texture packs** (Options > Display > Map textures): draw the map with your own images
+  instead of font glyphs. A pack is a folder in `textures/` with one `.png` per thing
+  (`wall.png`, `door_closed.png`, `remnant.png`...; `python tools/texture_pack.py --list` names
+  them all). Any size works, as long as the pack's images match, and they're never stretched
+  to the font's shape. Draw them white or grey: the game tints them. A sample pack, *derelict*,
+  is included. Scaling is crisp nearest-neighbour by default; Options > Display > Smooth
+  scaling turns on bilinear filtering.
 - **Full mouse support**: click to walk (with path preview), click to interact, a right-click
   context menu, hover tooltips, clickable HUD slots, menus that follow hover, and wheel
   scrolling in the log and every list.

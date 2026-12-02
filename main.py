@@ -21,7 +21,7 @@ import time
 import tcod
 import tcod.event
 
-from game import config, crash, display, hints
+from game import config, crash, display, hints, render
 from game.display import SCREEN_H, SCREEN_W
 from game.gamepad import Gamepad
 from game.present import Presenter
@@ -34,6 +34,9 @@ SpritePresenter = Presenter          # old name
 
 def main() -> None:
     settings = config.Settings.load()
+    config.make_user_folders()          # saves/ textures/ fonts/ next to the game
+    from game import textures
+    textures.seed_samples()             # the bundled sample pack, for an exe's first run
     fonts = display.load_fonts(settings)
     tileset = fonts.tileset
     console = tcod.console.Console(SCREEN_W, SCREEN_H, order="F")
@@ -58,17 +61,26 @@ def main() -> None:
 
             console.clear()
             app.sprites.clear()
+            render.begin_frame()                        # the textured map layer, if drawn this frame
             app.draw(console)
+            render.finish_frame(console)                # untouched map area -> see-through
             out = console
             eng = app.engine
+            render.SHAKE = (0, 0)
             if eng is not None and settings.screen_shake and getattr(eng, "shake", 0) > 0:
                 eng.shake = max(0.0, eng.shake - dt)
                 import random
                 k = 1 if eng.shake < 0.25 else 2
+                dx, dy = random.randint(-k, k), random.randint(-1, 1)
                 shaken.clear()
-                console.blit(shaken, dest_x=random.randint(-k, k), dest_y=random.randint(-1, 1))
+                # copied by hand, not blit(): blit would blend away the see-through map area
+                sx0, sx1 = max(0, -dx), SCREEN_W - max(0, dx)
+                sy0, sy1 = max(0, -dy), SCREEN_H - max(0, dy)
+                shaken.rgba[sx0 + dx:sx1 + dx, sy0 + dy:sy1 + dy] = console.rgba[sx0:sx1, sy0:sy1]
+                render.SHAKE = (dx, dy)
                 out = shaken
-            if not presenter.present(out, app.fonts.tileset, app.sprites, settings.pixel_perfect, settings.crt):
+            if not presenter.present(out, app.fonts.tileset, app.sprites, settings.pixel_perfect, settings.crt,
+                                     settings.smooth_scaling, render.frame_layer()):
                 presenter.finish()
                 context.present(out, keep_aspect=True, integer_scaling=settings.pixel_perfect)
 

@@ -11,7 +11,8 @@ Mouse:
     left click  walk there (or use the thing you clicked if you're next to it)
     right click context menu (throw here, sneak here, examine...)
     hover       describes what's there; the planned path is highlighted
-    wheel       scroll the log / lists
+    wheel       zoom the map (1x-4x) over the map; scroll the log / lists over them
+    + - 0       zoom in / out / reset (the [ RESET ] button bottom-right of the map too)
 """
 from __future__ import annotations
 
@@ -28,10 +29,11 @@ from .. import hints
 from .. import colors as C
 from .. import render as R
 from .. import tiles as T
+from .. import zoom
 from ..entities import AWAY
 from ..items import ITEMS, QUICK_SLOTS
 from .base import (CANCEL_KEYS, CONFIRM_KEYS, DIGIT_KEYS, MOVE_KEYS, WAIT_KEYS, MenuList, Row, State, box,
-                   mouse_pos, shift, wheel_lines)
+                   mouse_fpos, mouse_pos, shift, wheel_lines)
 
 STEP_DELAY = 0.07           # seconds between auto-walk steps
 VENT_STEP_DELAY = 0.11
@@ -52,6 +54,8 @@ class GameScreen(State):
         self.skip_left = 0
         self.regions: dict = {}
         self.hot_slot: int | None = None
+        self.zoom_reset: tuple | None = None            # the [ RESET ] button, while zoomed in
+        R.ZOOM = zoom.step(getattr(getattr(app, "settings", None), "zoom", 1), 0)
 
     # ------------------------------------------------------------------ input
     def on_event(self, event) -> None:
@@ -65,7 +69,7 @@ class GameScreen(State):
                 return
             self.key(event)
         elif isinstance(event, tcod.event.MouseMotion):
-            self.mouse_move(mouse_pos(event))
+            self.mouse_move(mouse_pos(event), mouse_fpos(event))
         elif isinstance(event, tcod.event.MouseButtonDown):
             pos = mouse_pos(event)
             if pos is None:
@@ -73,11 +77,13 @@ class GameScreen(State):
             if self.walk:
                 self.stop_walk()
             self.skip_left = 0
-            self.click(pos, event.button)
+            self.click(pos, event.button, mouse_fpos(event))
         elif isinstance(event, tcod.event.MouseWheel):
             pos = mouse_pos(event) or self.app.mouse
             if pos and R.over_log(*pos):
                 self.log_scroll = max(0, self.log_scroll - wheel_lines(event) * 2)
+            elif pos and R.screen_to_map(e, *pos) is not None and wheel_lines(event):
+                self.set_zoom(zoom.step(R.ZOOM, 1 if wheel_lines(event) < 0 else -1))   # wheel up = in
 
     def key(self, event) -> None:
         e, sym = self.engine, event.sym
@@ -117,6 +123,12 @@ class GameScreen(State):
             self.app.push(HelpScreen(self.app, overlay=True))
         elif sym in DIGIT_KEYS and DIGIT_KEYS[sym] in "123456":
             self.quick(int(DIGIT_KEYS[sym]))
+        elif sym in DIGIT_KEYS and DIGIT_KEYS[sym] == "0":
+            self.set_zoom(1)
+        elif sym in (KeySym.EQUALS, KeySym.PLUS, KeySym.KP_PLUS):
+            self.set_zoom(zoom.step(R.ZOOM, 1))
+        elif sym in (KeySym.MINUS, KeySym.KP_MINUS):
+            self.set_zoom(zoom.step(R.ZOOM, -1))
 
     def start_skip(self) -> None:
         """Let SKIP_SECONDS pass, a second at a time, stopping if anything happens."""
@@ -143,11 +155,12 @@ class GameScreen(State):
             return
         e.use_item(kind)
 
-    def mouse_move(self, pos) -> None:
+    def mouse_move(self, pos, fpos=None) -> None:
         if pos is None:
             return
         self.app.mouse = pos
-        cell = R.screen_to_map(self.engine, *pos)
+        self.mouse_f = fpos
+        cell = R.screen_to_map(self.engine, *(fpos or pos))
         if cell != self.hover:
             self.hover = cell
             self.preview = self.plan(cell) if cell else []
@@ -156,13 +169,18 @@ class GameScreen(State):
             if x <= pos[0] < x + w and y <= pos[1] < y + h:
                 self.hot_slot = int(name[4:])
 
-    def click(self, pos, button) -> None:
+    def click(self, pos, button, fpos=None) -> None:
         e = self.engine
+        r = self.zoom_reset
+        if r and r[0] <= pos[0] < r[0] + r[2] and pos[1] == r[1]:
+            if button == tcod.event.MouseButton.LEFT:
+                self.set_zoom(1)
+            return
         for name, (x, y, w, h) in self.regions.items():
             if x <= pos[0] < x + w and y <= pos[1] < y + h and button == tcod.event.MouseButton.LEFT:
                 self.quick(int(name[4:]))
                 return
-        cell = R.screen_to_map(e, *pos)
+        cell = R.screen_to_map(e, *(fpos or pos))
         if cell is None:
             return
         if button == tcod.event.MouseButton.RIGHT:
@@ -325,10 +343,45 @@ class GameScreen(State):
                 else:
                     e.launch()
 
+    def set_zoom(self, z: int) -> None:
+        """Zoom the map (1x-4x) and remember it. The cell under the mouse is re-read, since the
+        same screen spot now shows another map cell."""
+        s = self.app.settings
+        z = zoom.step(z, 0)
+        if z == R.ZOOM:
+            return
+        R.ZOOM = s.zoom = z
+        s.save()
+        self.hover, self.preview = None, []
+        if self.app.mouse:
+            self.mouse_move(self.app.mouse, getattr(self, "mouse_f", None))
+
+    def draw_zoom(self, console) -> None:
+        """Bottom-right of the map: the zoom level, and a reset button while zoomed in."""
+        z = R.ZOOM
+        y = R.VIEW_Y + R.VIEW_H - 1
+        label = f" ZOOM {z}x "
+        hint = hints.pick(" wheel/+- · 0 resets ", "")
+        reset = "[ RESET ]" if z > 1 else ""
+        x = R.VIEW_X + R.VIEW_W - len(label) - len(reset) - (len(hint) if z == 1 else 0) - 1
+        console.print(x, y, label, fg=C.UI_TEXT if z > 1 else C.UI_DIM, bg=(8, 14, 16))
+        if z == 1:
+            console.print(x + len(label), y, hint, fg=C.UI_DIM, bg=(8, 14, 16))
+            self.zoom_reset = None
+            return
+        rx = x + len(label)
+        mx, my = self.app.mouse or (-1, -1)
+        hot = my == y and rx <= mx < rx + len(reset)
+        console.print(rx, y, reset, fg=C.UI_SELECT_FG if hot else C.UI_TEXT,
+                      bg=C.UI_SELECT_BG if hot else (20, 40, 36))
+        self.zoom_reset = (rx, y, len(reset), 1)
+
     def on_draw(self, console) -> None:
         e, t = self.engine, self.app.t
         console.clear()
-        R.draw_map(console, e, t, self.app.settings, self.hover, self.walk or self.preview)
+        tileset = self.app.fonts.tileset if self.app.fonts else None
+        R.draw_map(console, e, t, self.app.settings, self.hover, self.walk or self.preview, tileset)
+        self.draw_zoom(console)
         flash = self.app.settings.alarm_flash
         R.draw_topbar(console, e, t, flash)
         self.log_scroll = R.draw_log(console, e, self.log_scroll)
@@ -456,7 +509,7 @@ class TargetingScreen(State):
             elif event.sym in CONFIRM_KEYS or event.sym == KeySym.T:
                 self.fire()
         elif isinstance(event, tcod.event.MouseMotion):
-            pos = mouse_pos(event)
+            pos = mouse_fpos(event) or mouse_pos(event)
             cell = R.screen_to_map(self.engine, *pos) if pos else None
             if cell:
                 self.cursor = cell
@@ -478,18 +531,13 @@ class TargetingScreen(State):
                     vx, vy = x - p.x, y - p.y
                     dist = math.hypot(vx, vy)
                     if 0 < dist <= 5.5 and (vx * dx + vy * dy) / (dist * n) > 0.8:
-                        s = R.map_to_screen(e, x, y)
-                        if s:
-                            console.rgb[s[0], s[1]]["bg"] = (120, 50, 10)
+                        R.shade_cell(console, e, x, y, (120, 50, 10))
         else:
             land = e.throw_path(*self.cursor)
             for x, y in tcod.los.bresenham((p.x, p.y), land).tolist()[1:]:
-                s = R.map_to_screen(e, x, y)
-                if s:
-                    console.rgb[s[0], s[1]]["bg"] = (40, 70, 60)
-            s = R.map_to_screen(e, *land)
-            if s:
-                console.print(s[0], s[1], "X", fg=C.WARN if int(t * 4) % 2 else C.WHITE, bg=(80, 60, 10))
+                R.shade_cell(console, e, x, y, (40, 70, 60))
+            R.shade_cell(console, e, *land, (80, 60, 10))
+            R.mark_cell(console, e, *land, "X", fg=C.WARN if int(t * 4) % 2 else C.WHITE, bg=(80, 60, 10))
         name = ITEMS[self.kind].name
         verb = "fire" if self.kind == "flamer" else "throw"
         how = hints.pick(f"mouse or keys, click/Enter to {verb}, Esc cancels", f"D-pad aims, A to {verb}, B cancels")

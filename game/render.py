@@ -17,7 +17,7 @@ import math
 import numpy as np
 
 from . import colors as C
-from . import hints
+from . import hints, textures
 from . import tiles as T
 from .entities import AWAY
 from .items import ITEMS, QUICK_SLOTS
@@ -35,26 +35,162 @@ CROUCH_SHADE = 0.45     # how bright the @ stays while crouched
 GRATE_FG, GRATE_BG = (190, 240, 130), (34, 52, 24)    # grates seen from inside the ducts
 
 
+# The map view has two ways to draw:
+#   font mode     (no texture pack) each map cell is ZOOM x ZOOM console cells of enlarged glyph
+#                 pieces (game/zoom.py), straight into the console
+#   texture mode  the map is its own layer (MapLayer): one cell per map cell, drawn with a tileset
+#                 the size of the pack's images (textures.map_tileset) and scaled by ZOOM into the
+#                 map area by present.Presenter, under the console - whose map area is left
+#                 transparent. Map cells then keep the textures' own shape, never the font's.
+# While draw_map builds the one-cell-per-map-cell picture, _SMALL makes map_to_screen answer in
+# those small cells.
+ZOOM = 1
+CELL = (8, 16)          # the font's cell in pixels (set by draw_map from the tileset)
+SHAKE = (0, 0)          # screen-shake offset in console cells, applied to the map layer too
+_SMALL = False
+_scratch = None
+_layer = None
+
+
+class MapLayer:
+    """This frame's texture-mode map: what present.Presenter draws under the console."""
+
+    def __init__(self, console, tileset, cell: tuple[int, int], z: int, origin: tuple[int, int]):
+        self.console, self.tileset, self.cell, self.z, self.origin = console, tileset, cell, z, origin
+        self.veil = 1.0                 # brightness, lowered when a dialog dims the screen
+
+
+def layered() -> bool:
+    return textures.current is not None
+
+
+HOLE = (3, 1, 4)        # background marking console cells where the map layer shows through
+
+
+def begin_frame() -> None:
+    """Forget last frame's map layer (only a screen that draws the map this frame has one)."""
+    global _layer
+    _layer = None
+
+
+def holes(console) -> np.ndarray:
+    """Cells still showing the map layer: marked by draw_map, not drawn over since."""
+    rgb = console.rgb
+    return (rgb["ch"] == ord(" ")) & np.all(rgb["bg"] == HOLE, axis=-1)
+
+
+def dim_layer(k: float) -> None:
+    """Darken the map layer (ui.base.shade does this for dialogs over the game)."""
+    if _layer is not None:
+        _layer.veil *= k
+
+
+def finish_frame(console) -> None:
+    """Before presenting: the marked map area becomes see-through, showing the map layer."""
+    if _layer is not None:
+        console.rgba["bg"][holes(console)] = (0, 0, 0, 0)
+
+
+def frame_layer() -> MapLayer | None:
+    return _layer
+
+
+def cell_px() -> tuple[int, int]:
+    """One map cell's size in console pixels."""
+    if layered():
+        tw, th = textures.current.size
+        return tw * ZOOM, th * ZOOM
+    return CELL[0] * ZOOM, CELL[1] * ZOOM
+
+
+def cell_extent() -> tuple[int, int]:
+    """Roughly how many console cells (across, down) one map cell covers - for placing tooltips
+    and marks beside it."""
+    pw, ph = cell_px()
+    return max(1, -(-pw // CELL[0])), max(1, -(-ph // CELL[1]))
+
+
+def view_cells() -> tuple[int, int]:
+    """How many map cells the view shows (the last row/column may be cut off)."""
+    pw, ph = cell_px()
+    return -(-VIEW_W * CELL[0] // pw), -(-VIEW_H * CELL[1] // ph)
+
+
 def camera(engine) -> tuple[int, int]:
     d, p = engine.deck, engine.player
-    x0 = max(0, min(d.w - VIEW_W, p.x - VIEW_W // 2))
-    y0 = max(0, min(d.h - VIEW_H, p.y - VIEW_H // 2))
+    vw, vh = view_cells()
+    x0 = max(0, min(d.w - vw, p.x - vw // 2))
+    y0 = max(0, min(d.h - vh, p.y - vh // 2))
     return x0, y0
 
 
-def screen_to_map(engine, sx: int, sy: int) -> tuple[int, int] | None:
+def screen_to_map(engine, sx: float, sy: float) -> tuple[int, int] | None:
+    """The map cell under console position (sx, sy). Pass the mouse's fractional position when
+    there is one: in texture mode map cells don't line up with console cells."""
     if not (VIEW_X <= sx < VIEW_X + VIEW_W and VIEW_Y <= sy < VIEW_Y + VIEW_H):
         return None
+    if isinstance(sx, (int, np.integer)) and isinstance(sy, (int, np.integer)):
+        sx, sy = sx + 0.5, sy + 0.5                      # a whole cell: aim at its middle
     x0, y0 = camera(engine)
-    return sx - VIEW_X + x0, sy - VIEW_Y + y0
+    pw, ph = cell_px()
+    mx = int((sx - VIEW_X) * CELL[0] // pw)
+    my = int((sy - VIEW_Y) * CELL[1] // ph)
+    return mx + x0, my + y0
 
 
 def map_to_screen(engine, x: int, y: int) -> tuple[int, int] | None:
+    """The console cell at the top-left of map cell (x, y)."""
     x0, y0 = camera(engine)
-    sx, sy = x - x0 + VIEW_X, y - y0 + VIEW_Y
-    if VIEW_X <= sx < VIEW_X + VIEW_W and VIEW_Y <= sy < VIEW_Y + VIEW_H:
+    if _SMALL:
+        vw, vh = view_cells()
+        sx, sy = x - x0 + VIEW_X, y - y0 + VIEW_Y
+        if VIEW_X <= sx < VIEW_X + vw and VIEW_Y <= sy < VIEW_Y + vh:
+            return sx, sy
+        return None
+    pw, ph = cell_px()
+    sx = VIEW_X + (x - x0) * pw // CELL[0]
+    sy = VIEW_Y + (y - y0) * ph // CELL[1]
+    if x >= x0 and y >= y0 and VIEW_X <= sx < VIEW_X + VIEW_W and VIEW_Y <= sy < VIEW_Y + VIEW_H:
         return sx, sy
     return None
+
+
+def _layer_cell(engine, x: int, y: int):
+    """(column, row) of map cell (x, y) in the map layer, or None."""
+    if _layer is None or _SMALL:
+        return None
+    x0, y0 = _layer.origin
+    c = _layer.console
+    if 0 <= x - x0 < c.width and 0 <= y - y0 < c.height:
+        return x - x0, y - y0
+    return None
+
+
+def shade_cell(console, engine, x: int, y: int, bg) -> None:
+    """Set the background of map cell (x, y) on screen - all of it, whatever its size."""
+    lc = _layer_cell(engine, x, y)
+    if lc is not None:
+        _layer.console.rgb["bg"][lc] = bg
+        return
+    if _layer is not None and not _SMALL:
+        return                                           # texture mode, off the map layer
+    s = map_to_screen(engine, x, y)
+    if s:
+        bw, bh = (1, 1) if _SMALL else cell_extent()
+        x1, y1 = min(s[0] + bw, VIEW_X + VIEW_W), min(s[1] + bh, VIEW_Y + VIEW_H)
+        console.rgb["bg"][s[0]:x1, s[1]:y1] = bg
+
+
+def mark_cell(console, engine, x: int, y: int, ch: str, fg, bg=None) -> None:
+    """Draw a marker glyph on map cell (x, y) (aiming's X), in the middle of the cell."""
+    lc = _layer_cell(engine, x, y)
+    if lc is not None:
+        _layer.console.print(lc[0], lc[1], ch, fg=fg, bg=bg)
+        return
+    s = map_to_screen(engine, x, y)
+    if s:
+        bw, bh = cell_extent()
+        console.print(s[0] + (bw - 1) // 2, s[1] + (bh - 1) // 2, ch, fg=fg, bg=bg)
 
 
 def put(console, engine, x: int, y: int, ch: str, fg, bg=None) -> None:
@@ -63,12 +199,81 @@ def put(console, engine, x: int, y: int, ch: str, fg, bg=None) -> None:
         console.print(s[0], s[1], ch, fg=fg, bg=bg)
 
 
+def compose(console, font) -> np.ndarray:
+    """The frame as an RGB image, headless (screenshots, tests): the console rendered with the
+    font, laid over the textured map layer the way present.Presenter does it on the GPU."""
+    import tcod.console
+    see = holes(console) if _layer is not None else None
+    opaque = tcod.console.Console(console.width, console.height, order="F")
+    opaque.rgba[:] = console.rgba
+    opaque.rgba["bg"][..., 3] = 255       # Tileset.render divides by zero on see-through cells
+    img = font.render(opaque)[..., :3].astype(np.float32)
+    lay = _layer
+    if lay is None:
+        return img.astype(np.uint8)
+    cw, ch = font.tile_width, font.tile_height
+    z = max(1, int(lay.z))
+    m = lay.tileset.render(lay.console)[..., :3].repeat(z, 0).repeat(z, 1) * lay.veil
+    vx, vy, vw, vh = VIEW_X * cw, VIEW_Y * ch, VIEW_W * cw, VIEW_H * ch
+    under = np.zeros((vh, vw, 3), np.float32)
+    h, w = min(vh, m.shape[0]), min(vw, m.shape[1])
+    under[:h, :w] = m[:h, :w]
+    a = (~see).T.astype(np.float32)                                    # per cell, [y, x]
+    a = a.repeat(ch, 0).repeat(cw, 1)[vy:vy + vh, vx:vx + vw, None]
+    view = img[vy:vy + vh, vx:vx + vw]
+    img[vy:vy + vh, vx:vx + vw] = view * a + under * (1 - a)
+    return img.astype(np.uint8)
+
+
 # ---------------------------------------------------------------------- the map
 
-def draw_map(console, engine, t: float, settings, hover=None, path=None) -> None:
+def draw_map(console, engine, t: float, settings, hover=None, path=None, tileset=None) -> None:
+    """The map view (see the notes above ZOOM). Zoomed in or textured, it's first drawn one cell
+    per map cell into a scratch console, then blown up (font mode) or handed over as the map
+    layer (texture mode)."""
+    global _SMALL, _scratch, _layer, CELL
+    if tileset is not None:
+        CELL = (tileset.tile_width, tileset.tile_height)
+    textured = layered() and tileset is not None
+    if not textured and (ZOOM == 1 or tileset is None):
+        _draw_map(console, engine, t, settings, hover, path)
+        return
+    import tcod.console
+    from . import zoom
+    vw, vh = view_cells()
+    need = (max(console.width, VIEW_X + vw), max(console.height, VIEW_Y + vh))
+    if _scratch is None or (_scratch.width, _scratch.height) != need:
+        _scratch = tcod.console.Console(*need, order="F")
+    _scratch.clear()
+    _SMALL = True
+    try:
+        _draw_map(_scratch, engine, t, settings, hover, path)
+    finally:
+        _SMALL = False
+    vw, vh = min(vw, engine.deck.w), min(vh, engine.deck.h)
+    small = _scratch.rgb[VIEW_X:VIEW_X + vw, VIEW_Y:VIEW_Y + vh]
+    if not textured:
+        zoom.pieces(tileset).expand(small, console.rgb[VIEW_X:VIEW_X + VIEW_W, VIEW_Y:VIEW_Y + VIEW_H],
+                                    ZOOM, ZOOM)
+        return
+    con = _layer.console if _layer is not None else None
+    if con is None or (con.width, con.height) != (vw, vh):
+        con = tcod.console.Console(vw, vh, order="F")
+    con.rgb[:] = small
+    _layer = MapLayer(con, textures.map_tileset(tileset), textures.current.size, ZOOM, camera(engine))
+    # mark the map area; whatever's drawn over it later (tooltips, the zoom label, dialogs) changes
+    # those cells, and finish_frame turns only the untouched ones see-through
+    hole = console.rgb[VIEW_X:VIEW_X + VIEW_W, VIEW_Y:VIEW_Y + VIEW_H]
+    hole["ch"] = ord(" ")
+    hole["bg"] = HOLE
+
+
+def _draw_map(console, engine, t: float, settings, hover=None, path=None) -> None:
     d, p = engine.deck, engine.player
     x0, y0 = camera(engine)
-    xs, ys = slice(x0, x0 + VIEW_W), slice(y0, y0 + VIEW_H)
+    vw, vh = view_cells()
+    vw, vh = min(vw, d.w), min(vh, d.h)
+    xs, ys = slice(x0, x0 + vw), slice(y0, y0 + vh)
     tiles = d.tiles[xs, ys]
     g = T.GRAPHIC[tiles]                                   # tcod-ready structured graphics
     light = engine.dynamic_light()[xs, ys] if settings.flicker else \
@@ -89,14 +294,14 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None) -> None
     mem_bg = bg * 0.12
 
     out = np.empty(tiles.shape, dtype=T.graphic_dt)
-    out["ch"] = np.where(vis | mem, g["ch"], ord(" "))
+    out["ch"] = np.where(vis | mem, textures.tile_glyphs(tiles, g["ch"]), ord(" "))
     out["fg"] = np.where(vis[..., None], lit_fg, np.where(mem[..., None], mem_fg, 0)).astype(np.uint8)
     out["bg"] = np.where(vis[..., None], lit_bg, np.where(mem[..., None], mem_bg, 0)).astype(np.uint8)
 
     # space outside the hull: a slow starfield behind the viewports
     void = tiles == T.VOID
     if void.any():
-        gx, gy = np.mgrid[x0:x0 + VIEW_W, y0:y0 + VIEW_H]
+        gx, gy = np.mgrid[x0:x0 + vw, y0:y0 + vh]
         star = ((gx * 7919 + gy * 104729) % 97) == 0
         twinkle = ((gx * 31 + gy * 17 + int(t * 2)) % 13) == 0
         star &= vis | mem                                  # only through viewports you've seen
@@ -109,19 +314,19 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None) -> None
         seen = engine.seen_ducts[xs, ys] if engine.seen_ducts is not None else duct
         out["fg"] = (out["fg"] * 0.35).astype(np.uint8)
         out["bg"] = (out["bg"] * 0.35).astype(np.uint8)
-        out["ch"][duct] = ord("░")
+        out["ch"][duct] = ord(textures.glyph("duct", "░"))
         out["fg"][duct] = (55, 55, 75)
         out["bg"][duct] = (12, 12, 18)
-        out["ch"][seen] = ord("▒")
+        out["ch"][seen] = ord(textures.glyph("duct_seen", "▒"))
         out["fg"][seen] = (120, 120, 150)
         out["bg"][seen] = (22, 22, 32)
         # the ways out, on top of the ducts: only grates you've seen, so none are given away
         grate = (d.tiles[xs, ys] == T.VENT) & (seen | d.explored[xs, ys])
-        out["ch"][grate] = ord("≡")
+        out["ch"][grate] = ord(textures.glyph("vent", "≡"))
         out["fg"][grate] = GRATE_FG
         out["bg"][grate] = GRATE_BG
 
-    console.rgb[VIEW_X:VIEW_X + VIEW_W, VIEW_Y:VIEW_Y + VIEW_H] = out
+    console.rgb[VIEW_X:VIEW_X + vw, VIEW_Y:VIEW_Y + vh] = out
 
     # decals, fires, items, containers
     for (x, y), (ch, col) in d.decals.items():
@@ -130,20 +335,21 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None) -> None
     for x, y, deck, _ in engine.fires:
         if deck == engine.deck_letter:
             f = (math.sin(t * 20 + x * 3 + y) + 1) / 2
-            put(console, engine, x, y, "▲" if f > 0.5 else "♠", (255, int(120 + 120 * f), 30), (90, 20, 0))
+            ch = textures.glyph("fire", "▲") if f > 0.5 else textures.glyph("fire2", "♠")
+            put(console, engine, x, y, ch, (255, int(120 + 120 * f), 30), (90, 20, 0))
     for x, y, deck, _ in engine.noisemakers:
         if deck == engine.deck_letter and engine.visible[x, y]:
-            put(console, engine, x, y, "♪", C.WARN if int(t * 6) % 2 else C.WHITE)
+            put(console, engine, x, y, textures.glyph("noisemaker", "♪"), C.WARN if int(t * 6) % 2 else C.WHITE)
     for item in d.items:
         if engine.visible[item.x, item.y] or (d.explored[item.x, item.y] and ITEMS[item.kind].key):
             col = item.fg if engine.visible[item.x, item.y] else C.DARK_GREY
-            put(console, engine, item.x, item.y, item.ch, col)
+            put(console, engine, item.x, item.y, textures.glyph(item.kind, item.ch), col)
     for c in d.containers:
         if d.explored[c.x, c.y]:
             col = c.fg if engine.visible[c.x, c.y] else (70, 30, 30)
             if c.searched:
                 col = tuple(v // 2 for v in col)
-            put(console, engine, c.x, c.y, c.ch, col)
+            put(console, engine, c.x, c.y, textures.glyph("body", c.ch), col)
     for dr in d.actors:
         if dr.alive and engine.visible[dr.x, dr.y]:
             col = C.DRONE
@@ -151,27 +357,27 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None) -> None
                 col = (90, 90, 140) if int(t * 4) % 2 else (40, 40, 80)
             elif dr.state == "hostile":
                 col = (255, 120, 120)
-            put(console, engine, dr.x, dr.y, dr.ch, col)
+            put(console, engine, dr.x, dr.y, textures.glyph("drone", dr.ch), col)
         elif not dr.alive and d.explored[dr.x, dr.y]:
-            put(console, engine, dr.x, dr.y, "%", (90, 90, 110))
+            put(console, engine, dr.x, dr.y, textures.glyph("drone_dead", "%"), (90, 90, 110))
     a = engine.alien
     if a.deck == engine.deck_letter and a.state != AWAY:
         show = (a.layer == 0 and engine.visible[a.x, a.y]) or \
                (a.layer == 1 and p.in_vent and engine.visible[a.x, a.y])
         if show:
             col = C.ALIEN if int(t * 8) % 4 else (220, 255, 200)
-            put(console, engine, a.x, a.y, a.ch, col, (20, 40, 10))
+            put(console, engine, a.x, a.y, textures.glyph("remnant", a.ch), col, (20, 40, 10))
 
     # you
     if p.hidden_in:
-        put(console, engine, p.x, p.y, "▥", (140, 255, 170), (10, 40, 20))
+        put(console, engine, p.x, p.y, textures.glyph("locker", "▥"), (140, 255, 170), (10, 40, 20))
     else:
         col = C.PLAYER if not p.in_vent else (190, 160, 255)
         if engine.flags["armed_at"] is not None and alarm_flash and int(t * 4) % 2:
             col = (255, 220, 220)
         if p.crouched and not p.in_vent:                    # low and in shadow
             col = tuple(int(v * CROUCH_SHADE) for v in col)
-        put(console, engine, p.x, p.y, "@", col)
+        put(console, engine, p.x, p.y, textures.glyph("player", "@"), col)
 
     draw_ripples(console, engine, t)
     if path:
@@ -417,8 +623,9 @@ def draw_tooltip(console, lines: list[str], sx: int, sy: int) -> None:
     lines = [part for s in lines for part in wrap(hints.fill(s), 36)]
     w = min(40, max(len(s) for s in lines) + 4)
     h = len(lines) + 2
-    x = sx + 2 if sx + 2 + w < VIEW_W else sx - w - 1
-    y = sy + 1 if sy + 1 + h < VIEW_Y + VIEW_H else sy - h
+    bw, bh = cell_extent()                       # clear the whole zoomed cell, not just its corner
+    x = sx + bw + 1 if sx + bw + 1 + w < VIEW_W else sx - w - 1
+    y = sy + bh if sy + bh + h < VIEW_Y + VIEW_H else sy - h
     x, y = max(0, x), max(1, y)
     box(console, x, y, w, h, deco="┌─┐│ │└─┘", fg=C.UI_FRAME, bg=(8, 14, 16))
     for i, line in enumerate(lines):

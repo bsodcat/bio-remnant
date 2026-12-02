@@ -9,6 +9,9 @@ machinery space). Then each deck has its own octagonal junction hubs, corridors 
 runs), and named landmark rooms. shipgen.py builds this, then fills the leftover space with
 procedurally shaped side rooms and a few vent-only hidden compartments.
 
+A deck may also have `dorms`: a 1-wide hall (x0, x1, y) named as an area, lined with cabins on
+the given rows, each cabin a random width in `widths` with one bulkhead between neighbours.
+
 Shapes (all bounds inclusive):
     ("rect",    x0, y0, x1, y1)
     ("chamfer", x0, y0, x1, y1, c)         corners cut by c
@@ -58,7 +61,11 @@ BLUEPRINTS = {
             [(39, 29), (39, 51)],                                  # main - A-1
             [(24, 38), (31, 46), (38, 51)],                        # bridge - A-1 (diagonal)
             [(38, 51), (50, 51), (56, 47), (62, 41), (62, 31)],    # ring round the medlab
+            [(62, 31), (62, 8), (80, 8), (80, 5)],                 # A-2 - up to the crew dorms
         ],
+        # the dorm wing in the docking stub above the tankage: a narrow hall with a row of
+        # small cabins either side (see Gen.dorms)
+        dorms=dict(name="Crew Dorms", hall=(82, 140, 5), rows=((2, 3), (7, 8)), widths=(5, 7)),
         rooms={
             "bridge": ("Bridge", "bridge", ("nose", 8, 23, 27, 39, 6, 3), dict(doors=3)),
             "comms": ("Comms Room", "comms", ("rect", 29, 12, 36, 19), {}),

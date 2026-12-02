@@ -234,6 +234,13 @@ ROOMS: dict[str, list[str]] = {
         "The quarters smell of old laundry and something sweeter underneath.",
         "Bunks stripped and barricaded against the door. The barricade didn't hold.",
     ],
+    "cabin": [
+        "A crew cabin, barely wider than the bunk. Photos are taped over every inch of the wall.",
+        "Someone's cabin. The bunk is made with military corners; the locker hangs open, empty.",
+        "A cabin. A half-packed duffel sits on the bunk, as if they meant to leave on the shuttle.",
+        "The cabin door was jammed with a chair. The chair is in pieces now.",
+        "A cabin that smells of coffee gone cold. The reading light is still on.",
+    ],
     "mess": [
         "The mess hall. Trays left mid-meal, chairs tipped back from the tables.",
         "A banner over the galley: 100 DAYS INCIDENT-FREE. The 100 has been crossed out.",

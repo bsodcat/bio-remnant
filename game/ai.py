@@ -45,6 +45,10 @@ SIGHT_RANGE = 14
 DOOR_BLOWS = {"Survivor": 8, "Hardened": 6, "Nightmare": 4}
 BLOW_TICKS = 15
 DOOR_EARSHOT = 30
+# burned: how long it stays away (ticks, 10 = 1 s), and how close you can get to its
+# hiding vent before it slinks off to whichever vent is now farthest from you
+RETREAT_TIME = (1400, 2000)
+RETREAT_KEEP = 20
 
 
 # ---------------------------------------------------------------------- shared helpers
@@ -131,7 +135,7 @@ def scare(engine: "Engine") -> None:
     """Fire! It shrieks and bolts for the ducts."""
     a = engine.alien
     a.state, a.path, a.target = RETREAT, [], None
-    a.until = engine.time + engine.rng.randint(700, 1100)
+    a.until = engine.time + engine.rng.randint(*RETREAT_TIME)
     a.suspicion = 0
     a.next_act = engine.time + 3
     engine.alert("The Remnant SHRIEKS and recoils from the flames!", C.MSG_ALERT)
@@ -381,7 +385,8 @@ def _alien_turn(engine: "Engine", a: Alien) -> None:
         if engine.time > a.until:
             a.state, a.target, a.menace = ROAM, None, 0
         else:
-            if a.target is None or a.target[0] != 1:
+            if (a.target is None or a.target[0] != 1
+                    or math.hypot(a.target[1] - p.x, a.target[2] - p.y) < RETREAT_KEEP):
                 far = max(engine.deck.vents, key=lambda v: math.hypot(v[0] - p.x, v[1] - p.y))
                 a.target = (1, *far)
             if (a.layer, a.x, a.y) != a.target:
