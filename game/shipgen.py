@@ -14,7 +14,7 @@ hung on it is procedural. Each deck is built the same way:
               rooms bud off the skeleton and off each other in suites
 5.  HIDDEN    a few leftover pockets become sealed compartments with no door at all - only a
               vent grate tied into the duct network. They're missing from the deck schematic
-6.  DOORS     every room gets one door to a corridor, or to a neighbour if it has none; rooms
+6.  DOORS     every room gets one door to a corridor, or to a neighbor if it has none; rooms
               with exactly one door and nothing behind them can be locked "special" rooms,
               so a lock can never cut off the rest of the deck
 7.  DRESSING  furniture by room kind, lights, vents + ducts, terminals, consoles, loot, drones
@@ -314,7 +314,7 @@ class Gen:
     def seal(self, room: Room, name: str) -> None:
         room.tag, room.kind, room.name = "hidden", room.kind if room.kind != "storage" else "cache", name
         self.d.secret[room.xs, room.ys] = True
-        cells = sorted(room.cells(), key=lambda c: (abs(c[0] - room.centre[0]) + abs(c[1] - room.centre[1])))
+        cells = sorted(room.cells(), key=lambda c: (abs(c[0] - room.center[0]) + abs(c[1] - room.center[1])))
         x, y = cells[0]
         self.d.tiles[x, y] = T.VENT
         self.d.vents.append((x, y))
@@ -458,7 +458,7 @@ class Gen:
                 if c in cells and c not in seen:
                     seen.add(c)
                     q.append(c)
-        # interactables must have a walkable neighbour that's reachable
+        # interactables must have a walkable neighbor that's reachable
         for c in room.cells():
             if T.INTERACTIVE[t[c]] and t[c] not in (T.DOOR_OPEN, T.DOOR_CLOSED):
                 if not any((c[0] + dx, c[1] + dy) in seen for dx, dy in DIRS4):
@@ -610,7 +610,7 @@ class Gen:
             self.scatter(room, T.CONSOLE, 2)
             self.scatter(room, T.DESK, 1, self.middle_cells(room) or None)
         elif k == "reactor":
-            cx, cy = room.centre
+            cx, cy = room.center
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
                     if room.x0 < cx + dx < room.x1 and room.y0 < cy + dy < room.y1:
@@ -624,13 +624,13 @@ class Gen:
             if room.kind == "void":
                 continue
             if room.tag == "hidden":
-                d.lights.append(Light(*room.centre, 3, room.sector, strength=0.3, flicker=True))
+                d.lights.append(Light(*room.center, 3, room.sector, strength=0.3, flicker=True))
                 continue
             r = int(max(4, min(9, room.area ** 0.5 + 1)))
-            spots = [room.centre]
+            spots = [room.center]
             if room.area > 90:
-                spots = [(room.x0 + (room.x1 - room.x0) // 4, room.centre[1]),
-                         (room.x1 - (room.x1 - room.x0) // 4, room.centre[1])]
+                spots = [(room.x0 + (room.x1 - room.x0) // 4, room.center[1]),
+                         (room.x1 - (room.x1 - room.x0) // 4, room.center[1])]
             for x, y in spots:
                 d.lights.append(Light(x, y, r, room.sector, strength=rng.uniform(0.75, 1.0),
                                       flicker=rng.random() < 0.18))
@@ -789,10 +789,10 @@ class Gen:
             cands = [r for r in self.d.rooms if not r.tag and r.kind != "void" and len(r.doors) == 1
                      and r.block == "filler"]
         if far_from is not None:
-            cands.sort(key=lambda r: -abs(r.centre[0] - far_from[0]))
+            cands.sort(key=lambda r: -abs(r.center[0] - far_from[0]))
             cands = cands[: max(1, len(cands) // 3)]
         if near is not None:
-            cands.sort(key=lambda r: abs(r.centre[0] - near[0]) + abs(r.centre[1] - near[1]))
+            cands.sort(key=lambda r: abs(r.center[0] - near[0]) + abs(r.center[1] - near[1]))
             cands = cands[:3]
         return self.assign(self.rng.choice(cands), tag=tag, kind=kind, name=name, lock=lock)
 
@@ -1037,7 +1037,7 @@ def plan_b(rng, crew, diff, codes, pads) -> tuple[Deck, dict]:
         start = g.pick_room(tag="start", kind=kind, name=room_name,
                             lock="lockdown", min_area=20, sector=1)
         manager = g.pick_room(tag="manager", kind="office", name="Lab Director's Office", min_area=16,
-                              far_from=start.centre)
+                              far_from=start.center)
         security = g.assign(lm["armory"], tag="security", kind="security", name="Security Office",
                             lock="amber")
         cold = g.assign(lm["vest2"], tag="cold", kind="storage", name="Cold Storage", lock="keypad")
@@ -1046,7 +1046,7 @@ def plan_b(rng, crew, diff, codes, pads) -> tuple[Deck, dict]:
             break
     for pos in cold.doors:
         d.doors[pos].code = codes["cold"]
-    finish(g, DRONES[diff][1], avoid=start.centre)
+    finish(g, DRONES[diff][1], avoid=start.center)
     d.budget = 4
     d.systems.append(System("lift", "Cargo Lift", 2, False, "Powers the cargo lift down to Engineering."))
     d.breaker_ok = False
@@ -1078,7 +1078,7 @@ def plan_b(rng, crew, diff, codes, pads) -> tuple[Deck, dict]:
     d.features[conduit] = {"kind": "conduit"}
     g.terminal(breaker, "BREAKER ROOM TERMINAL", lore.locked_room_transcript(rng))
     # infrastructure
-    s1 = g.wall_fixture(T.SAVE, near=start.centre)
+    s1 = g.wall_fixture(T.SAVE, near=start.center)
     s2 = g.wall_fixture(T.SAVE, sector=2)
     j = g.wall_fixture(T.JUNCTION, sector=1)
     for s in (s1, s2):
@@ -1090,7 +1090,7 @@ def plan_b(rng, crew, diff, codes, pads) -> tuple[Deck, dict]:
         if room.kind in ("lab", "office", "server") and not room.tag and rng.random() < 0.45:
             g.terminal(room, f"TERMINAL {room.name.upper()}", lore.ambient(rng, crew, room.name, rng.randint(1, 2)))
         if room.kind == "containment" and rng.random() < 0.6:
-            g.resin(room.centre, 3)
+            g.resin(room.center, 3)
     who = {"scientist1": "a researcher", "scientist2": "a researcher", "security": "a security officer",
            "tech2": "a technician"}
     roles = rng.sample(list(who), len(who))          # one body each, so nobody dies twice
@@ -1211,12 +1211,12 @@ def plan_c(rng, crew, diff, codes, pads) -> Deck:
         g.place_body(room, [(rng.choice(["fuel", "flare", "battery", "medkit"]), 1)],
                      note=pads.note(role, room.name), name="body of an engineer")
     for room in rng.sample([r for r in d.rooms if r.kind != "void" and not r.tag], 2):
-        g.resin(room.centre, 4)
+        g.resin(room.center, 4)
     # the science blister: someone's private observatory, reachable only through the ducts
     blister = lm.get("blister")
     if blister is not None:
         g.terminal(blister, "BLISTER TERMINAL", [("Observation log", (
-            "Specimen behaviour: it does not hunt the crew so much as herd them. It learned the "
+            "Specimen behavior: it does not hunt the crew so much as herd them. It learned the "
             "duct network in under a day. I have sealed this blister's hatch and told no one. "
             "Retrieval of the organism comes first. The crew have been told nothing."))])
     stock_hidden(g, crew, "tech2")

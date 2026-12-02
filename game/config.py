@@ -73,10 +73,10 @@ def make_user_folders() -> None:
         user_dir(name)
 
 
-# Options > Display > Texture colours: whether the game colours the pack's images
-#   game  tinted by the game's palette and lighting (draw the images white / grey)
-#   lit   the images' own colours, darkened by the lighting (and remembered cells dimmed)
-#   flat  the images' own colours, full brightness where you can see (remembered cells dimmed)
+# Options > Display > Texture colors: whether the game colors the pack's images
+#   game  tinted by the game's palette and lighting (draw the images white / gray)
+#   lit   the images' own colors, darkened by the lighting (and remembered cells dimmed)
+#   flat  the images' own colors, full brightness where you can see (remembered cells dimmed)
 TEXTURE_COLORS = {"game": "Game tint", "lit": "Own + lighting", "flat": "Own, unlit"}
 
 DIFFICULTIES = ["Survivor", "Hardened", "Nightmare"]
@@ -88,15 +88,15 @@ DIFFICULTY_LABELS = {"Survivor": "Survivor (Easy)", "Hardened": "Hardened (Mediu
 @dataclass
 class Settings:
     fullscreen: bool = False
-    maximized: bool = True          # open the window maximised
+    maximized: bool = True          # open the window maximized
     font: str = "Classic Console"  # a face from fonts.faces(); old "8x16 pixel" values are migrated
     font_size: int = 16             # cell height for TrueType faces
     font_scale: int = 1             # whole-number zoom for bitmap faces
     texture: str = ""               # map texture pack (a folder in textures/), "" = the font
-    texture_colors: str = "game"    # how textures are coloured: TEXTURE_COLORS
+    texture_colors: str = "game"    # how textures are colored: TEXTURE_COLORS
     pixel_perfect: bool = False     # integer scaling only (sharper, with black borders)
     smooth_scaling: bool = False    # bilinear filtering when the picture is stretched to the window
-                                    # (off = nearest neighbour: crisp pixels at every size)
+                                    # (off = nearest neighbor: crisp pixels at every size)
     flicker: bool = True            # damaged lights flicker, the CRT shimmers
     music_volume: int = 60          # percent
     sfx_volume: int = 80            # percent

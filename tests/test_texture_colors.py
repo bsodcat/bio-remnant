@@ -1,4 +1,4 @@
-"""Options > Display > Texture colours: a pack's images can keep their own colours instead of
+"""Options > Display > Texture colors: a pack's images can keep their own colors instead of
 being tinted by the game's palette."""
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ class FakeContext:
         pass
 
 
-class TextureColourTests(unittest.TestCase):
+class TextureColorTests(unittest.TestCase):
     def setUp(self):
         folder = config.user_dir("textures") / "painted"
         shutil.rmtree(folder, ignore_errors=True)
@@ -63,18 +63,18 @@ class TextureColourTests(unittest.TestCase):
         R.begin_frame()
         textures.current = None
 
-    def test_game_tint_colours_the_image(self):
+    def test_game_tint_colors_the_image(self):
         lay, _ = self.frame("game")
         rgb = lay.console.rgb
         fg = rgb["fg"][rgb["ch"] >= textures.PUA].astype(int)
         tinted = (fg[:, 0] != fg[:, 1]) | (fg[:, 1] != fg[:, 2])
-        self.assertTrue(tinted.any())                     # the palette still colours the map
+        self.assertTrue(tinted.any())                     # the palette still colors the map
 
-    def test_own_colours_keep_the_images_hue(self):
+    def test_own_colors_keep_the_images_hue(self):
         for mode in ("lit", "flat"):
             lay, cell = self.frame(mode)
             fg = cell["fg"]
-            self.assertTrue(fg[0] == fg[1] == fg[2] > 0, (mode, fg))      # plain grey: no tint
+            self.assertTrue(fg[0] == fg[1] == fg[2] > 0, (mode, fg))      # plain gray: no tint
             tile = lay.tileset.get_tile(int(cell["ch"]))
             self.assertEqual(tuple(tile[8, 8, :3]), RED)                   # the image's own red
         _, flat = self.frame("flat")

@@ -51,7 +51,7 @@ def shift(event) -> bool:
 
 
 def wheel_lines(event: tcod.event.MouseWheel) -> int:
-    """Wheel up = negative (scroll back), honouring 'natural scrolling'."""
+    """Wheel up = negative (scroll back), honoring 'natural scrolling'."""
     y = -event.y if event.flipped else event.y
     return -int(y)
 
@@ -115,8 +115,8 @@ def live_banner(console, t: float, clock: str) -> None:
     console.print(x + 2, 0, "●", fg=(255, 70, 70) if on else (120, 30, 30), bg=bg)
 
 
-# colour tags for skim-reading text: "{k|E / Enter}" etc. (TextView(rich=True))
-TAG_COLOURS = {
+# color tags for skim-reading text: "{k|E / Enter}" etc. (TextView(rich=True))
+TAG_COLORS = {
     "h": (235, 255, 245),     # headings
     "k": (255, 214, 120),     # keys and controls
     "d": (255, 100, 85),      # danger
@@ -129,25 +129,25 @@ _TAG = re.compile(r"\{([a-z])\|([^{}]*)\}")
 
 
 def parse_markup(text: str) -> tuple[str, list]:
-    """'{k|E} opens' -> ('E opens', [colour per character, None = the default])."""
-    plain, colours, pos = [], [], 0
+    """'{k|E} opens' -> ('E opens', [color per character, None = the default])."""
+    plain, colors, pos = [], [], 0
     for m in _TAG.finditer(text):
         plain.append(text[pos:m.start()])
-        colours += [None] * (m.start() - pos)
+        colors += [None] * (m.start() - pos)
         plain.append(m.group(2))
-        colours += [TAG_COLOURS.get(m.group(1))] * len(m.group(2))
+        colors += [TAG_COLORS.get(m.group(1))] * len(m.group(2))
         pos = m.end()
     plain.append(text[pos:])
-    colours += [None] * (len(text) - pos)
-    return "".join(plain), colours
+    colors += [None] * (len(text) - pos)
+    return "".join(plain), colors
 
 
 def wrap_rich(text: str, width: int) -> list[list[tuple[str, tuple | None]]]:
     """Word-wrap marked-up text (continuation lines keep the paragraph's indent). Each line is
-    a list of (text, colour) runs."""
+    a list of (text, color) runs."""
     out = []
     for para in text.split("\n"):
-        plain, colours = parse_markup(para)
+        plain, colors = parse_markup(para)
         if not plain.strip():
             out.append([])
             continue
@@ -165,7 +165,7 @@ def wrap_rich(text: str, width: int) -> list[list[tuple[str, tuple | None]]]:
             end = we
         lines.append((start, end))
         for n, (a, b) in enumerate(lines):
-            chars = [(c, colours[i]) for i, c in zip(range(a, b), plain[a:b])]
+            chars = [(c, colors[i]) for i, c in zip(range(a, b), plain[a:b])]
             if n:
                 chars = [(" ", None)] * indent + chars
             runs: list = []
@@ -200,7 +200,7 @@ def bar(console, x: int, y: int, w: int, frac: float, fg, bg=(30, 30, 30)) -> No
         console.print(x + i, y, eighths[n], fg=fg, bg=bg)
 
 
-def centred(console, y: int, text: str, fg=C.UI_TEXT, bg=None, x0: int = 0, w: int | None = None) -> None:
+def centered(console, y: int, text: str, fg=C.UI_TEXT, bg=None, x0: int = 0, w: int | None = None) -> None:
     w = console.width if w is None else w
     console.print(x0 + (w - len(text)) // 2, y, text, fg=fg, bg=bg)
 
@@ -352,7 +352,7 @@ class MenuList:
             sel = i == self.cursor
             col = row.fg or fg
             if not row.enabled:
-                col = row.fg or dim             # a caption can choose its own colour
+                col = row.fg or dim             # a caption can choose its own color
             bg = sel_bg if sel and row.enabled else None
             if bg:
                 console.draw_rect(x, y + row_i, w, 1, ord(" "), bg=bg)
@@ -385,7 +385,7 @@ class TextView:
     scroll: int = 0
     lines: list = field(default_factory=list)
     rect: tuple = (0, 0, 0, 0)
-    rich: bool = False                  # text has {tag|colour} markup (see TAG_COLOURS)
+    rich: bool = False                  # text has {tag|color} markup (see TAG_COLORS)
     end: tuple | None = None            # set by draw: the cell after the last character drawn
 
     def set(self, text: str, width: int) -> None:
@@ -434,8 +434,8 @@ class TextView:
             line = self.lines[j]
             if self.rich:
                 cx = x
-                for run, colour in line:
-                    console.print(cx, y + i, run, fg=colour or fg)
+                for run, color in line:
+                    console.print(cx, y + i, run, fg=color or fg)
                     cx += len(run)
                 self.end = (cx, y + i)
                 continue

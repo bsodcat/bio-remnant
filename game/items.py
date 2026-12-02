@@ -1,4 +1,4 @@
-"""The item catalogue. Behaviour for using items lives in engine.Engine.use_item; this file is
+"""The item catalog. Behavior for using items lives in engine.Engine.use_item; this file is
 just data so the UI, generation and engine all agree on names and glyphs."""
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ ITEMS: dict[str, ItemDef] = {
                        "A jury-rigged signal splicer. Lets you hack lockdown doors and crack "
                        "terminal passwords.", key=True),
     "tracker": ItemDef("motion tracker", "◘", C.GOOD,
-                       "Pings anything that moves within 18 metres - through walls, through vents. "
+                       "Pings anything that moves within 18 meters - through walls, through vents. "
                        "Press ⟨tracker⟩ to raise or lower it. It chirps when something's close, and "
                        "chirps carry.", key=True),
     "amber_card": ItemDef("amber keycard", "▪", C.AMBER,

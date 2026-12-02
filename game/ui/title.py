@@ -25,15 +25,15 @@ from .. import fonts as F
 from ..config import DIFFICULTIES, DIFFICULTY_LABELS, TEXTURE_COLORS
 
 TEXTURE_COLOR_NOTES = {
-    "game": "the game colours your images: draw them white / grey",
-    "lit": "your images' own colours, darkened by the ship's lighting",
-    "flat": "your images' own colours at full brightness where you can see",
+    "game": "the game colors your images: draw them white / gray",
+    "lit": "your images' own colors, darkened by the ship's lighting",
+    "flat": "your images' own colors at full brightness where you can see",
 }
 from ..crash import ISSUES_URL, ITCH_URL
 from . import drift
 from .backdrop import Backdrop
 from .base import (CANCEL_KEYS, CONFIRM_KEYS, DIGIT_KEYS, LEFT_KEYS, RIGHT_KEYS, MenuList, Row, State, TextView,
-                   box, centred, mouse_pos, shade)
+                   box, centered, mouse_pos, shade)
 
 LOGO_FONT = {
     "B": ["█████ ", "██  ██", "█████ ", "██  ██", "█████ "],
@@ -136,7 +136,7 @@ ABOUT = f"""{{h|BIO-REMNANT}}  v{__version__}
 A survival-horror stealth roguelike. You are the last living crew member of the deep-salvage ship {{p|DSV CALDERA VANE}}, and the thing they brought back from Kessra IV is loose in the ducts. {{d|You can't kill it.}} Hack your way through a locked-down ship, {{g|arm the reactor's self-destruct}}, and reach the shuttle before it goes up. Every run builds a new ship around the same three decks.
 
 {{h|FROM THE DEV}}
-Made by {{k|bsodcat}} with {{i|python-tcod}}. Every piece of music and every sound effect is synthesised from scratch - no samples. The game is still growing: new lore, rooms and systems arrive with each release.
+Made by {{k|bsodcat}} with {{i|python-tcod}}. Every piece of music and every sound effect is synthesized from scratch - no samples. The game is still growing: new lore, rooms and systems arrive with each release.
 
 {{h|QUESTIONS, COMMENTS, BUG REPORTS}}
 I'd love to hear from you about anything in the game: what scared you, what broke, what you wish it did. Leave a comment on the {{p|itch.io page}}, or open an issue on {{p|GitHub}}. For a bug, please say what you were doing and attach {{i|crash.log}} if there is one (it's in {{i|%APPDATA%\\BIO-REMNANT}} on Windows, {{i|~/.bio-remnant}} on Mac and Linux).
@@ -177,9 +177,9 @@ def logo_width() -> int:
 
 
 def draw_logo(console, y: int, t: float) -> None:
-    """The block-letter logo, centred, with the subtitle under it."""
+    """The block-letter logo, centered, with the subtitle under it."""
     draw_logo_letters(console, (console.width - logo_width()) // 2, y, t)
-    centred(console, y + 6, SUBTITLE, fg=SUBTITLE_FG)
+    centered(console, y + 6, SUBTITLE, fg=SUBTITLE_FG)
 
 
 def draw_logo_letters(console, x0: int, y: int, t: float, wave_x0: int | None = None) -> None:
@@ -460,12 +460,12 @@ class OptionsScreen(State):
                     Row("Font size" if not self.fonts.info.bitmap else "Font zoom", "font_size",
                         right=f"◄ {self.fonts.size_label()} ►"),
                     Row("Map textures", "texture", right=f"◄ {marquee(s.texture or 'none (font)', 20)} ►"),
-                    Row("Texture colours", "texture_colors",
+                    Row("Texture colors", "texture_colors",
                         right=f"◄ {TEXTURE_COLORS.get(s.texture_colors, TEXTURE_COLORS['game']):^14} ►"),
                     Row("Pixel-perfect scaling", "pixel_perfect", right=onoff(s.pixel_perfect)),
                     Row("Smooth scaling (bilinear)", "smooth_scaling", right=onoff(s.smooth_scaling)),
                     Row("CRT shader (Royale-style)", "crt", right=onoff(s.crt)),
-                    Row("Start maximised", "maximized", right=onoff(s.maximized))]
+                    Row("Start maximized", "maximized", right=onoff(s.maximized))]
         elif self.category == "effects":
             rows = [Row("Light flicker & CRT effects", "flicker", right=onoff(s.flicker)),
                     Row("Screen shake", "screen_shake", right=onoff(s.screen_shake)),
@@ -792,12 +792,12 @@ class HelpScreen(State):
         box(console, x, y, w, h, "HOW TO PLAY")
         self.view.draw(console, x + 3, y + 2, w - 7, h - 5)
         console.print(x + 3, y + h - 2, hints.pick("wheel / ↑↓ / PgUp PgDn scroll · Esc close", "D-pad or right stick scroll · B close"), fg=C.UI_DIM)
-        # colour key for the highlights
-        from .base import TAG_COLOURS
+        # color key for the highlights
+        from .base import TAG_COLORS
         legend = [("keys", "k"), ("danger", "d"), ("helps you", "g"), ("items", "i"), ("meters", "s"),
                   ("places", "p")]
         lx = x + w - 4 - sum(len(word) + 3 for word, _ in legend)
         for word, tag in legend:
-            console.print(lx, y + h - 2, "■", fg=TAG_COLOURS[tag])
-            console.print(lx + 2, y + h - 2, word, fg=TAG_COLOURS[tag])
+            console.print(lx, y + h - 2, "■", fg=TAG_COLORS[tag])
+            console.print(lx + 2, y + h - 2, word, fg=TAG_COLORS[tag])
             lx += len(word) + 3

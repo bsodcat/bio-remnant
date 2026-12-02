@@ -76,7 +76,7 @@ class RadialMenu(State):
 
     def update(self, dt: float) -> None:
         x, y = self.pad.aim()
-        if x or y:                                  # a centred stick keeps the last choice
+        if x or y:                                  # a centered stick keeps the last choice
             self.sel = sector(x, y, len(self.entries()))
         if self.engine.dead or self.engine.ending:
             self.close()
@@ -140,14 +140,14 @@ class BindingsScreen(State):
                 self.listening = None
                 self.build()
             elif name == "START":
-                self.listening, self.note = None, "Cancelled."
+                self.listening, self.note = None, "Canceled."
         return True
 
     def on_event(self, event) -> None:
         if self.listening is not None:
             if isinstance(event, tcod.event.KeyDown) and event.sym in CANCEL_KEYS \
                     or isinstance(event, tcod.event.MouseButtonDown) and event.button == tcod.event.MouseButton.RIGHT:
-                self.listening, self.note = None, "Cancelled."
+                self.listening, self.note = None, "Canceled."
             return
         if isinstance(event, tcod.event.KeyDown) and event.sym in CANCEL_KEYS:
             self.close()

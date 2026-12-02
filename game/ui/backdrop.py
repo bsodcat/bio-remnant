@@ -4,7 +4,7 @@ pulling away from it into the dark until it's gone.
 The planet is drawn into a "pixel" buffer at double vertical resolution and then folded into
 console cells with the upper-half-block trick: each cell is '▀' with fg = the upper pixel and
 bg = the lower pixel. With 8x16 tiles that gives square 8x8 pixels, so the planet is round.
-We're close in: the disc is several screens wide and centred far above the top edge, so only a
+We're close in: the disc is several screens wide and centered far above the top edge, so only a
 thin slice of its lower limb shows. Every pixel on the disc becomes a point on a sphere (normal
 = nx, ny, nz); latitude/longitude (longitude advancing with time = rotation) feed 3D tcod noise
 as (cos lon, sin lon, lat) so the cloud bands wrap seamlessly. Lit from below and in front, so
@@ -17,7 +17,7 @@ until it's gone. Shrinking smoothly can't be done in whole cells, so in flight t
 GPU sprite drawn over the console (see `ShipSprite` and main.py's `present`):
 
     1. the art is rendered once at the font's real pixel size with tcod's Tileset.render -
-       a colour image plus a coverage mask = an RGBA picture of exactly what the text art is
+       a color image plus a coverage mask = an RGBA picture of exactly what the text art is
     2. Pillow box-filters it into a little mipmap chain (1, 1/2, 1/4 ...), uploaded as SDL
        textures; each frame the nearest larger level is drawn scaled with linear filtering
     3. the nav lights are drawn on top as small filled rects so they blink to the very end
@@ -40,7 +40,7 @@ VANISH = (22.0, 10.0)                               # where it disappears (conso
 HOLD = 8.0                                          # seconds parked before it pulls away
 DEFAULT_FG = NOSTROMO_PALETTE["a"]
 
-# blinking lights, art-relative: (col, row, glyph or None = keep the art's, colour, period s,
+# blinking lights, art-relative: (col, row, glyph or None = keep the art's, color, period s,
 # phase, fraction of the period lit)
 LIGHTS = [
     (6, 10, "•", (255, 40, 40), 1.1, 0.0, 0.4),       # nose tip, red
@@ -98,12 +98,12 @@ def art_mipmaps(tileset) -> list[np.ndarray]:
     con.rgb["ch"] = np.where(SHIP_HAS_CH, SHIP_CH, 0x20)
     con.rgb["fg"] = SHIP_FG
     con.rgb["bg"] = SHIP_BG                                 # black where the art has no bg
-    colour = tileset.render(con)[..., :3]                   # tcod: console -> pixels (premultiplied)
+    color = tileset.render(con)[..., :3]                   # tcod: console -> pixels (premultiplied)
     con.rgb["fg"] = (255, 255, 255)
     con.rgb["bg"] = np.where(SHIP_HAS_BG[..., None], 255, 0).astype(np.uint8)
     alpha = tileset.render(con)[..., 0]                     # coverage
     levels = []
-    rgb, a = Image.fromarray(colour), Image.fromarray(alpha)
+    rgb, a = Image.fromarray(color), Image.fromarray(alpha)
     while True:
         ra = np.asarray(a, np.float32)
         straight = np.asarray(rgb, np.float32) * 255 / np.maximum(ra, 1)[..., None]
@@ -143,7 +143,7 @@ class ShipSprite:
         tw, th = self.tileset.tile_width, self.tileset.tile_height
         k, t = self.k, self.t
         sw, sh = ART_W * tw * k, ART_H * th * k
-        # the ship's centre slides from where it was parked to the vanishing point
+        # the ship's center slides from where it was parked to the vanishing point
         cx0, cy0 = SHIP_X + ART_W / 2, SHIP_Y + ART_H / 2
         cx = (cx0 + (VANISH[0] - cx0) * (1 - k)) * tw
         cy = (cy0 + (VANISH[1] - cy0) * (1 - k)) * th
@@ -157,12 +157,12 @@ class ShipSprite:
         renderer.copy(tex, dest=(x, y, sw, sh))
         dot = max(1.0, tw * k * 0.6)
         light_k = max(fade, 0.6)                             # the lights are the last thing you see
-        for col, row, _glyph, colour, period, phase, duty in LIGHTS:
+        for col, row, _glyph, color, period, phase, duty in LIGHTS:
             if lit(t, period, phase, duty):
                 lx, ly = x + (col + 0.5) * tw * k, y + (row + 0.5) * th * k
-                renderer.draw_color = (*colour, int(70 * light_k))
+                renderer.draw_color = (*color, int(70 * light_k))
                 renderer.fill_rect((lx - dot * 1.5, ly - dot * 1.5, dot * 3, dot * 3))   # halo
-                renderer.draw_color = (*colour, int(255 * light_k))
+                renderer.draw_color = (*color, int(255 * light_k))
                 renderer.fill_rect((lx - dot / 2, ly - dot / 2, dot, dot))
         # UI cells inside the ship's box: copy them back from the console texture, in runs
         pad = dot * 1.5
@@ -205,7 +205,7 @@ class Backdrop:
     # ---------------------------------------------------------------- planet
     def planet(self, w: int, h: int, t: float):
         """(rgb, mask) pixel arrays [x, y] of the planet and its atmosphere glow."""
-        cx, cy, r = w * 0.62, -h * 3.0, h * 3.1           # huge and close, centred off the top
+        cx, cy, r = w * 0.62, -h * 3.0, h * 3.1           # huge and close, centered off the top
         key = (w, h, round(t * 8))                        # re-render 8 times a second
         if self.cache_key == key:
             return self.cache
@@ -267,15 +267,15 @@ class Backdrop:
         out["ch"][has_ch] = SHIP_CH[:sw, :sh][has_ch]
         out["fg"][has_ch] = SHIP_FG[:sw, :sh][has_ch]
         out["bg"][has_bg] = SHIP_BG[:sw, :sh][has_bg]  # ' ' bg keeps the stars / planet behind
-        for col, row, glyph, colour, period, phase, duty in LIGHTS:
+        for col, row, glyph, color, period, phase, duty in LIGHTS:
             if not lit(t, period, phase, duty) or col >= sw or row >= sh:
                 continue
             cell = console.rgb[x0 + col, y0 + row]
             if glyph:
                 cell["ch"] = ord(glyph)
-            cell["fg"] = colour
+            cell["fg"] = color
             # a faint halo: tint the cell's background towards the light
-            cell["bg"] = (cell["bg"].astype(np.float32) * 0.6 + np.array(colour, np.float32) * 0.25).astype(np.uint8)
+            cell["bg"] = (cell["bg"].astype(np.float32) * 0.6 + np.array(color, np.float32) * 0.25).astype(np.uint8)
 
     # ---------------------------------------------------------------- frame
     def draw(self, console, t: float, tileset=None, sprites: list | None = None) -> None:

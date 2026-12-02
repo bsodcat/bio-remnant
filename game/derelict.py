@@ -1,4 +1,4 @@
-"""How far gone the CALDERA VANE is: flavour text for everything you can look at.
+"""How far gone the CALDERA VANE is: flavor text for everything you can look at.
 
 Shown when you Examine something (right-click > Examine), when you walk into a piece of
 furniture or machinery, and the first time you step into each room. The same object always
@@ -57,7 +57,7 @@ TILES: dict[str, list[str]] = {
     "viewport": [
         "Your own reflection floats over the stars, pale and thin.",
         "Hairline cracks spider out from one corner of the glass.",
-        "Kessra IV hangs out there, the colour of a bruise.",
+        "Kessra IV hangs out there, the color of a bruise.",
         "Someone has written GO HOME in the condensation, backwards, from the outside of the "
         "inner pane.",
     ],
@@ -104,7 +104,7 @@ TILES: dict[str, list[str]] = {
     "power junction": [
         "A power junction, panel scorched black around the busbars.",
         "The junction hums unevenly. Breakers have been taped down in the ON position.",
-        "Someone has labelled each breaker in marker. Half the labels are crossed out.",
+        "Someone has labeled each breaker in marker. Half the labels are crossed out.",
     ],
     "breaker conduit": [
         "The conduit box is torn open. The cables inside are shredded, not cut.",
@@ -196,7 +196,7 @@ TILES: dict[str, list[str]] = {
         "wedding ring.",
     ],
     "docking pad": [
-        "Yellow-and-black docking markings, scuffed by years of loader tyres.",
+        "Yellow-and-black docking markings, scuffed by years of loader tires.",
         "A clamp anchor point, bolts sheared. Scorch marks fan out from the engine bells.",
         "Fuel hoses snake across the pad to the shuttle, still connected, still dripping.",
     ],
@@ -341,7 +341,7 @@ VENDING_EAT = [
     "A can of Halvorsen-Okafor Electrolyte Plus rolls out. Warm. You drink it anyway.",
     "The coil turns and a packet of crackers drops. Two years past expiry. You don't care.",
     "A chocolate bar, half melted and set again. It tastes like childhood.",
-    "Nutri-paste, berry flavour. It is not berry flavour. You keep it down.",
+    "Nutri-paste, berry flavor. It is not berry flavor. You keep it down.",
     "Dried fruit, rattling in its bag. Your hands shake as you tear it open.",
 ]
 

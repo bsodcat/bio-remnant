@@ -1134,7 +1134,7 @@ class Engine:
         self.act(25, 6)                               # the clunk carries
         return True
 
-    def flavour(self, x: int, y: int) -> str:
+    def flavor(self, x: int, y: int) -> str:
         """What the thing at (x, y) looks like now (derelict.py), plus its gameplay hint."""
         d, key = self.deck, (self.deck_letter, x, y)
         drone = d.actor_at(x, y)
@@ -1157,7 +1157,7 @@ class Engine:
         if getattr(self, "last_bump", None) == key:
             return
         self.last_bump = key
-        text = self.flavour(x, y)
+        text = self.flavor(x, y)
         if text:
             self.say(text, C.MSG_SYSTEM)
 

@@ -10,7 +10,7 @@ runs), and named landmark rooms. shipgen.py builds this, then fills the leftover
 procedurally shaped side rooms and a few vent-only hidden compartments.
 
 A deck may also have `dorms`: a 1-wide hall (x0, x1, y) named as an area, lined with cabins on
-the given rows, each cabin a random width in `widths` with one bulkhead between neighbours.
+the given rows, each cabin a random width in `widths` with one bulkhead between neighbors.
 
 Shapes (all bounds inclusive):
     ("rect",    x0, y0, x1, y1)
@@ -139,14 +139,14 @@ BLUEPRINTS = {
 }
 
 
-# ---------------------------------------------------------------------- shape rasterising
+# ---------------------------------------------------------------------- shape rasterizing
 
 def _grid(w: int = W, h: int = H):
     return np.mgrid[0:w, 0:h]
 
 
 def polygon(pts, w: int = W, h: int = H) -> np.ndarray:
-    """Even-odd fill of a polygon, sampled at cell centres."""
+    """Even-odd fill of a polygon, sampled at cell centers."""
     gx, gy = _grid(w, h)
     px, py = gx + 0.5, gy + 0.5
     out = np.zeros((w, h), bool)

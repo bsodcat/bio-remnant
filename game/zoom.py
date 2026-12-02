@@ -4,8 +4,8 @@ The console stays 150 x 50, so this is done in console space: each map cell is d
 block of bw x bh console cells. bh is the zoom level; bw is the zoom times the texture pack's
 span (2 for square images in 8x16 cells, so they stay square). Every glyph the map can show
 gets bw*bh pieces added to the font's tileset (Unicode private use plane 16): textures are cut
-from their full-size art, font glyphs are scaled up whole and centred (block and box-drawing
-glyphs stretch to fill, so walls and pipes still join). All of it nearest neighbour.
+from their full-size art, font glyphs are scaled up whole and centered (block and box-drawing
+glyphs stretch to fill, so walls and pipes still join). All of it nearest neighbor.
 
 Because the result is ordinary console cells, everything drawn over it - tooltips, the
 context menu, aiming, the CRT shader, headless screenshots - works unchanged, and
@@ -25,7 +25,7 @@ LIMIT = 0x10FFFD
 
 
 def fills_cell(cp: int) -> bool:
-    """Glyphs that must reach the cell edges (walls, pipes, shading) - stretched, not centred."""
+    """Glyphs that must reach the cell edges (walls, pipes, shading) - stretched, not centered."""
     from .fonts import BOX
     return 0x2580 <= cp <= 0x259F or chr(cp) in BOX
 
@@ -56,7 +56,7 @@ class Pieces:
                 big = textures.nearest(src, w * bw, h * bh)
             elif fills_cell(cp):         # walls, pipes, shading: stretch to the block
                 big = ts.get_tile(cp).repeat(bh, 0).repeat(bw, 1)
-            else:                        # a letter or symbol: scaled up whole, centred
+            else:                        # a letter or symbol: scaled up whole, centered
                 s = min(bw, bh)
                 g = ts.get_tile(cp).repeat(s, 0).repeat(s, 1)
                 big = np.zeros((h * bh, w * bw, 4), np.uint8)

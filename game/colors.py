@@ -1,8 +1,8 @@
 """The palette. Everything is an (r, g, b) tuple so it can go straight into tcod calls or numpy."""
 
 WHITE = (230, 230, 225)
-GREY = (140, 145, 150)
-DARK_GREY = (70, 74, 80)
+GRAY = (140, 145, 150)
+DARK_GRAY = (70, 74, 80)
 BLACK = (0, 0, 0)
 
 # UI chrome: a dirty, industrial CRT look
@@ -33,7 +33,7 @@ BAD = (230, 70, 60)
 WARN = (240, 190, 60)
 INFO = (120, 190, 230)
 
-# keycard / lock colours
+# keycard / lock colors
 AMBER = (240, 160, 40)
 RED = (230, 50, 50)
 GREEN = (80, 210, 110)

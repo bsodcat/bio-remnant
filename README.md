@@ -124,23 +124,23 @@ The screenshots and GIFs are rendered headless from the real game screens (no wi
   instead of font glyphs. A pack is a folder in `textures/` with one `.png` per thing
   (`wall.png`, `door_closed.png`, `remnant.png`...; `python tools/texture_pack.py --list` names
   them all). Any size works, as long as the pack's images match, and they're never stretched
-  to the font's shape. **Texture colours** (same menu) decides who picks the colours:
-  - *Game tint*: draw your images white or grey and the game colours them.
-  - *Own + lighting*: your images keep their own colours, darkened by the ship's lighting.
-  - *Own, unlit*: your own colours at full brightness wherever you can see.
+  to the font's shape. **Texture colors** (same menu) decides who picks the colors:
+  - *Game tint*: draw your images white or gray and the game colors them.
+  - *Own + lighting*: your images keep their own colors, darkened by the ship's lighting.
+  - *Own, unlit*: your own colors at full brightness wherever you can see.
 
   Remembered areas are dimmed in every mode. Four sample packs are included: *derelict*
-  (16x32) and *station32* (32x32) in greys for Game tint, and *derelict-colour* and
-  *station32-colour*, the same drawings painted in their own colours for the Own modes. They're
-  drawn by `python tools/texture_pack.py` and `python tools/texture_pack32.py`. Scaling is crisp nearest-neighbour by default; Options > Display > Smooth
+  (16x32) and *station32* (32x32) in grays for Game tint, and *derelict-color* and
+  *station32-color*, the same drawings painted in their own colors for the Own modes. They're
+  drawn by `python tools/texture_pack.py` and `python tools/texture_pack32.py`. Scaling is crisp nearest-neighbor by default; Options > Display > Smooth
   scaling turns on bilinear filtering.
 - **Full mouse support**: click to walk (with path preview), click to interact, a right-click
   context menu, hover tooltips, clickable HUD slots, menus that follow hover, and wheel
   scrolling in the log and every list.
-- **CRT shader** (Options, modelled on CRT-Royale):
+- **CRT shader** (Options, modeled on CRT-Royale):
   - 2 px scanlines and a 2 px aperture-grille phosphor mask
   - bloom and halation
-  - barrel curvature, with the centre at 100% scale
+  - barrel curvature, with the center at 100% scale
 
   It's built from SDL render passes and a curved mesh, and mouse clicks are mapped back through the curve.
 
@@ -164,7 +164,7 @@ The screenshots and GIFs are rendered headless from the real game screens (no wi
 
 ## Sound
 
-All music and sound effects are synthesised from scratch, with no samples, and played through tcod's SDL
+All music and sound effects are synthesized from scratch, with no samples, and played through tcod's SDL
 audio (`game/audio.py`). Volumes are in Options.
 
 - **Music follows the situation**, crossfading between seamless 90 s loops:

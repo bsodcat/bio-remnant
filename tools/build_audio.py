@@ -2,7 +2,7 @@
 
     python tools/build_audio.py
 
-The music (tools/ambient.py) and effects (tools/sfx.py) are synthesised with numpy + scipy,
+The music (tools/ambient.py) and effects (tools/sfx.py) are synthesized with numpy + scipy,
 which the game itself doesn't need: this renders them once, with the same seeds as the
 listening tests, and downsamples to 22.05 kHz 16-bit WAV (the stdlib `wave` module reads them;
 SDL resamples to the sound card). Loops are resampled circularly so their seams stay seamless.

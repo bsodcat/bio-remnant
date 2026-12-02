@@ -1,18 +1,18 @@
-"""Draw the sample map texture packs, one .png per thing: "derelict" (greys, for Texture
-colours = Game tint) and "derelict-colour" (the same drawings painted in their own colours,
-for Own + lighting / Own, unlit) - textures/derelict/ and textures/derelict-colour/.
+"""Draw the sample map texture packs, one .png per thing: "derelict" (grays, for Texture
+colors = Game tint) and "derelict-color" (the same drawings painted in their own colors,
+for Own + lighting / Own, unlit) - textures/derelict/ and textures/derelict-color/.
 
     python tools/texture_pack.py [outdir=textures] [--preview=some/where.png]
     python tools/texture_pack.py --list          every file name a pack can use
 
-Every image is 16 x 32 pixels (2x the default 8x16 cell) in greys with alpha. The game tints
-tiles by its own colours and lighting (tcod multiplies tile RGB by the cell's foreground), so
+Every image is 16 x 32 pixels (2x the default 8x16 cell) in grays with alpha. The game tints
+tiles by its own colors and lighting (tcod multiplies tile RGB by the cell's foreground), so
 a bulkhead stays steel-blue, the terminal amber, the Remnant sickly green; the art only adds
 shape: panel seams, rivets, grates, pipes. Things left out fall back to the font. (It's made
-for Options > Display > Texture colours = Game tint; a pack painted in its own colours is meant
+for Options > Display > Texture colors = Game tint; a pack painted in its own colors is meant
 for "Own + lighting" or "Own, unlit".)
 
---preview also writes a contact sheet: every image tinted with its in-game colours.
+--preview also writes a contact sheet: every image tinted with its in-game colors.
 """
 from __future__ import annotations
 
@@ -531,9 +531,9 @@ def build() -> dict[str, np.ndarray]:
 
 # ---------------------------------------------------------------------- the painted pack
 
-# "derelict-colour": the same drawings in their own colours, for Texture colours = Own + lighting
-# / Own, unlit. Each image's greys run along a ramp from a dark colour to a light one, so shading
-# stays; things in BASE are flattened onto a solid colour (no transparency) - the game's
+# "derelict-color": the same drawings in their own colors, for Texture colors = Own + lighting
+# / Own, unlit. Each image's grays run along a ramp from a dark color to a light one, so shading
+# stays; things in BASE are flattened onto a solid color (no transparency) - the game's
 # backgrounds don't show through them.
 RAMP = {
     "wall": ((60, 28, 18), (205, 110, 60)), "hull": ((40, 40, 48), (150, 150, 170)),
@@ -573,7 +573,7 @@ BASE = {"floor": (30, 36, 38), "blood": (30, 36, 38), "corridor": (26, 26, 20)}
 
 
 def paint(name: str, rgba: np.ndarray) -> np.ndarray:
-    """A grey image from build() in its own colours (RAMP), solid if it has a BASE."""
+    """A gray image from build() in its own colors (RAMP), solid if it has a BASE."""
     dark, light = (np.array(c, np.float32) for c in RAMP.get(name, ((40, 40, 40), (220, 220, 220))))
     v = rgba[..., :1].astype(np.float32) / 255
     a = rgba[..., 3:4].astype(np.float32) / 255
@@ -592,19 +592,19 @@ def build_painted() -> dict[str, np.ndarray]:
 
 
 def preview(art: dict[str, np.ndarray], out: Path) -> None:
-    """Each image on its in-game background, tinted by its in-game colour, 3x size."""
+    """Each image on its in-game background, tinted by its in-game color, 3x size."""
     from game import tiles as T
     from game.items import ITEMS
-    colours = {name: (T._TABLE[tid]["fg"], T._TABLE[tid]["bg"]) for name, _, tid in textures.TILE_THINGS}
-    colours.update({k: (d.fg, (14, 16, 18)) for k, d in ITEMS.items()})
-    colours.update({"player": ((120, 200, 255), (14, 16, 18)), "remnant": ((150, 220, 110), (20, 40, 10)),
+    colors = {name: (T._TABLE[tid]["fg"], T._TABLE[tid]["bg"]) for name, _, tid in textures.TILE_THINGS}
+    colors.update({k: (d.fg, (14, 16, 18)) for k, d in ITEMS.items()})
+    colors.update({"player": ((120, 200, 255), (14, 16, 18)), "remnant": ((150, 220, 110), (20, 40, 10)),
                     "drone": ((200, 200, 255), (14, 16, 18)), "body": ((170, 60, 60), (40, 6, 6)),
                     "fire": ((255, 200, 30), (90, 20, 0)), "fire2": ((255, 160, 30), (90, 20, 0))})
     cols = 12
     rows = math.ceil(len(art) / cols)
     img = np.zeros((rows * TH, cols * TW, 3), np.uint8)
     for n, (name, rgba) in enumerate(art.items()):
-        fg, bg = colours.get(name, ((200, 200, 200), (20, 20, 24)))
+        fg, bg = colors.get(name, ((200, 200, 200), (20, 20, 24)))
         t = rgba.astype(np.float32) / 255
         rgb = t[..., :3] * np.array(fg) * t[..., 3:4] + np.array(bg) * (1 - t[..., 3:4])
         gx, gy = n % cols, n // cols
@@ -620,7 +620,7 @@ def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     base = Path(args[0]) if args else ROOT / "textures"
     art = build()
-    for pack, images in (("derelict", art), ("derelict-colour", build_painted())):
+    for pack, images in (("derelict", art), ("derelict-color", build_painted())):
         out = base / pack
         out.mkdir(parents=True, exist_ok=True)
         for name, rgba in images.items():

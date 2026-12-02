@@ -251,7 +251,7 @@ def bitmap_font(face: Face) -> FntFont:
 
 
 class PilFace:
-    """Rasterise one TrueType / OpenType font into w x h cells with Pillow."""
+    """Rasterize one TrueType / OpenType font into w x h cells with Pillow."""
 
     def __init__(self, path: Path, w: int, h: int, sharp: bool):
         from PIL import ImageFont

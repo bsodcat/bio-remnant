@@ -46,7 +46,7 @@ def place_labels(deck, rows: int, keep=()) -> list[tuple[int, int, str]]:
             for i, line in enumerate(lines):
                 x = max(0, min(deck.w - len(line), cx - len(line) // 2))
                 spots.append((x, top + dy + i, line))
-            # a cell of air either side, so neighbouring names don't read as one
+            # a cell of air either side, so neighboring names don't read as one
             if all(0 <= y < rows and not taken[max(0, x - 1):x + len(t) + 1, y].any() for x, y, t in spots):
                 for x, y, t in spots:
                     taken[x:x + len(t), y] = True

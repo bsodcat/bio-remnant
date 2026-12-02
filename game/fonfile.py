@@ -54,7 +54,7 @@ def parse_fnt(data: bytes) -> FntFont | None:
     face_off = struct.unpack_from("<I", data, 105)[0]
     face = data[face_off:data.index(b"\0", face_off)].decode("latin-1") if 0 < face_off < len(data) else "Bitmap"
     table, entry = (118, 4) if version == 0x200 else (148, 6)
-    width = pix_w or max_w                   # proportional fonts get centred in the widest cell
+    width = pix_w or max_w                   # proportional fonts get centered in the widest cell
     font = FntFont(face.strip() or "Bitmap", width, pix_h, charset)
     for i, code in enumerate(range(first, last + 1)):
         p = table + i * entry

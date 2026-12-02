@@ -21,11 +21,11 @@ from .. import save
 from .. import tiles as T
 from ..items import ITEMS
 from .base import (CANCEL_KEYS, CONFIRM_KEYS, LEFT_KEYS, RIGHT_KEYS, Button, MenuList, Row, State,
-                   TextView, bar, box, centred, mouse_pos, shade, wrap)
+                   TextView, bar, box, centered, mouse_pos, shade, wrap)
 
 
 class Dialog(State):
-    """A centred panel over a darkened game."""
+    """A centered panel over a darkened game."""
     opaque = False
     W, H, TITLE = 60, 20, ""
 
@@ -354,7 +354,7 @@ class MapScreen(State):
         elif isinstance(event, tcod.event.MouseButtonDown):
             self.close()
 
-    def colours(self, d) -> np.ndarray:
+    def colors(self, d) -> np.ndarray:
         g = T.GRAPHIC[d.tiles]
         col = g["bg"].astype(np.float32) * 1.6 + g["fg"].astype(np.float32) * 0.35
         walk = T.WALKABLE[d.tiles]
@@ -380,7 +380,7 @@ class MapScreen(State):
         console.clear()
         box(console, 0, 0, R.SCREEN_W, R.SCREEN_H, f"DECK MAP — DECK {d.letter}: {d.name.upper()}")
         ox, oy = (R.SCREEN_W - d.w) // 2, 3
-        col = self.colours(d)
+        col = self.colors(d)
         top, bot = col[:, 0::2], col[:, 1::2]
         hh = min(top.shape[1], bot.shape[1])
         rgb = console.rgb[ox:ox + d.w, oy:oy + hh]
@@ -546,9 +546,9 @@ class DeathScreen(State):
         for i, ch in enumerate(msg):
             dx = jitter.randint(-1, 1) if jitter.random() < 0.1 else 0
             console.print((R.SCREEN_W - len(msg) * 2) // 2 + i * 2 + dx, y, ch, fg=(255, 60, 50))
-        centred(console, y + 3, self.engine.dead or "", fg=C.UI_TEXT)
+        centered(console, y + 3, self.engine.dead or "", fg=C.UI_TEXT)
         s = self.engine.stats
-        centred(console, y + 5, f"ship time {self.engine.clock()}  ·  times spotted {s['seen']}  ·  "
+        centered(console, y + 5, f"ship time {self.engine.clock()}  ·  times spotted {s['seen']}  ·  "
                                 f"saves {s['saves']}", fg=C.UI_DIM)
         if t > 1.2:
             self.menu.draw(console, R.SCREEN_W // 2 - 18, y + 9, 40, 4)
@@ -628,7 +628,7 @@ class VictoryScreen(State):
             chars = int((t - 2.5) * 90)
             self.text.draw(console, (w - 76) // 2 + 3, 33, 70, 14, chars=chars)
         if t > 3:
-            centred(console, R.SCREEN_H - 1, hints.pick("press any key to return to the title", "press A to return to the title"), fg=C.UI_DIM)
+            centered(console, R.SCREEN_H - 1, hints.pick("press any key to return to the title", "press A to return to the title"), fg=C.UI_DIM)
 
 
 class IntroScreen(State):
@@ -656,4 +656,4 @@ class IntroScreen(State):
         box(console, x, 10, 76, 26, "DSV CALDERA VANE — DECK B", fg=C.UI_FRAME)
         self.text.draw(console, x + 3, 12, 70, 20, chars=int(t * 70))
         if t * 70 >= len(self.intro):
-            centred(console, 37, hints.pick("press any key", "press A"), fg=C.UI_DIM if int(self.app.t * 2) % 2 else C.UI_TEXT)
+            centered(console, 37, hints.pick("press any key", "press A"), fg=C.UI_DIM if int(self.app.t * 2) % 2 else C.UI_TEXT)

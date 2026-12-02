@@ -122,7 +122,7 @@ class TextureTests(unittest.TestCase):
         lay = textures.map_tileset(fm.tileset)
         self.assertEqual((lay.tile_width, lay.tile_height), (24, 24))
         self.assertTrue(np.array_equal(lay.get_tile(fm.pack.codes["wall"]), textures.sources[fm.pack.codes["wall"]]))
-        # a letter keeps its shape: scaled by a whole number (here 1x, 8x16) and centred
+        # a letter keeps its shape: scaled by a whole number (here 1x, 8x16) and centered
         at = lay.get_tile(ord("@"))[..., 3]
         cols, rows = np.nonzero(at.any(0))[0], np.nonzero(at.any(1))[0]
         self.assertLessEqual(cols.max() - cols.min() + 1, 8)
@@ -140,16 +140,16 @@ class TextureTests(unittest.TestCase):
         self.assertIn("Couldn't load textures", fm.error)
         self.assertIsNone(textures.current)
 
-    def test_scaling_is_nearest_neighbour(self):
-        """No blended colours: every scaled pixel is one of the source's pixels, and zoom cuts
+    def test_scaling_is_nearest_neighbor(self):
+        """No blended colors: every scaled pixel is one of the source's pixels, and zoom cuts
         its pieces 1:1 from the full-size art."""
         rng = np.random.default_rng(1)
         art = rng.integers(0, 256, (32, 16, 4), dtype=np.uint8)
         for w, h in ((8, 16), (24, 48), (32, 64), (5, 7)):
             out = textures.nearest(art, w, h)
             self.assertEqual(out.shape, (h, w, 4))
-            colours = {tuple(c) for c in art.reshape(-1, 4)}
-            self.assertTrue(all(tuple(c) in colours for c in out.reshape(-1, 4)))
+            colors = {tuple(c) for c in art.reshape(-1, 4)}
+            self.assertTrue(all(tuple(c) in colors for c in out.reshape(-1, 4)))
         self.assertTrue(np.array_equal(textures.nearest(art, 32, 64), art.repeat(2, 0).repeat(2, 1)))
         folder = self.dir / "fine"
         folder.mkdir()
@@ -175,11 +175,11 @@ class TextureTests(unittest.TestCase):
             self.assertIn(thing, art)
 
     def test_every_bundled_pack_loads_at_its_size(self):
-        """derelict / derelict-colour (16x32) and station32 / station32-colour (32x32); the
-        -colour packs keep their own colours, even the solid ones."""
+        """derelict / derelict-color (16x32) and station32 / station32-color (32x32); the
+        -color packs keep their own colors, even the solid ones."""
         root = Path(__file__).resolve().parent.parent / "textures"
-        for name, size in (("derelict", (16, 32)), ("derelict-colour", (16, 32)),
-                           ("station32", (32, 32)), ("station32-colour", (32, 32))):
+        for name, size in (("derelict", (16, 32)), ("derelict-color", (16, 32)),
+                           ("station32", (32, 32)), ("station32-color", (32, 32))):
             with self.subTest(pack=name):
                 if not (root / name).is_dir():
                     self.skipTest("run tools/texture_pack.py and texture_pack32.py first")
@@ -187,12 +187,12 @@ class TextureTests(unittest.TestCase):
                 self.assertEqual((got, unknown), (size, []))
                 self.assertEqual(len(art), 59)
                 rgb = np.stack([a[..., :3] for a in art.values()]).astype(int)
-                coloured = (rgb[..., 0] != rgb[..., 1]) | (rgb[..., 1] != rgb[..., 2])
-                self.assertEqual(coloured.any(), name.endswith("-colour"))
-                if name.endswith("-colour"):
+                colored = (rgb[..., 0] != rgb[..., 1]) | (rgb[..., 1] != rgb[..., 2])
+                self.assertEqual(colored.any(), name.endswith("-color"))
+                if name.endswith("-color"):
                     floor = art["floor"]
                     self.assertTrue((floor[..., 3] == 255).all())              # solid
-                    self.assertFalse((floor[..., 0] == floor[..., 1]).all())   # and still coloured
+                    self.assertFalse((floor[..., 0] == floor[..., 1]).all())   # and still colored
 
 
 class SaveFolderTests(unittest.TestCase):

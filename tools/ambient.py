@@ -5,7 +5,7 @@
     python tools/ambient.py play hunted  -> loop one cue through tcod's SDL audio mixer (the
                                             way the game would), to hear the seam; Ctrl+C stops
 
-Everything is synthesised from scratch (numpy + scipy.signal): no samples. Each cue is a
+Everything is synthesized from scratch (numpy + scipy.signal): no samples. Each cue is a
 seamless loop - LFOs complete whole cycles over the loop, one-off events wrap around the end,
 and the reverb tail is folded back onto the start - so it can repeat forever in game.
 

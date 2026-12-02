@@ -4,7 +4,7 @@
     python tools/sfx.py play            -> play the whole reel (every effect, announced by gaps)
     python tools/sfx.py play emp        -> play one effect
 
-Everything is synthesised (numpy + scipy.signal), in the same late-70s industrial-computer
+Everything is synthesized (numpy + scipy.signal), in the same late-70s industrial-computer
 spirit as the music: square-wave blips, relay clicks, pneumatic hiss, CRT whine, robot voices
 built from a buzzing pulse train pushed through moving vowel formants, crackling discharges.
 Every effect starts and ends at silence (short fades), so nothing clicks when it's triggered.
@@ -120,7 +120,7 @@ def click(level: float = 1.0, tone: float = 3000) -> np.ndarray:
 
 
 def finish(x: np.ndarray, peak_db: float = -3.0) -> np.ndarray:
-    """Remove DC, fade the ends, normalise."""
+    """Remove DC, fade the ends, normalize."""
     x = filt(x, "high", 25)
     f = min(len(x) // 4, int(0.004 * SR))
     x[:f] *= np.linspace(0, 1, f)

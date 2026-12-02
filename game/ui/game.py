@@ -461,7 +461,7 @@ class ContextMenu(State):
             lines = e.describe(*self.cell)
             e.say("You see: " + ", ".join(lines) + ".", C.MSG_SYSTEM)
             if e.visible[self.cell] or e.deck.explored[self.cell]:
-                desc = e.flavour(*self.cell)
+                desc = e.flavor(*self.cell)
                 if desc:
                     e.say(desc, C.MSG_SYSTEM)
 

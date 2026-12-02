@@ -49,7 +49,7 @@ class Room:
         return len(self.xs)
 
     @property
-    def centre(self) -> tuple[int, int]:
+    def center(self) -> tuple[int, int]:
         i = len(self.xs) // 2
         order = np.lexsort((self.xs, self.ys))
         return int(self.xs[order[i]]), int(self.ys[order[i]])

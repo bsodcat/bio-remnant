@@ -261,7 +261,7 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None, tileset
         con = tcod.console.Console(vw, vh, order="F")
     con.rgb[:] = small
     if getattr(settings, "texture_colors", "game") in ("lit", "flat"):
-        own_colours(con, engine)
+        own_colors(con, engine)
     _layer = MapLayer(con, textures.map_tileset(tileset), textures.current.size, ZOOM, camera(engine))
     # mark the map area; whatever's drawn over it later (tooltips, the zoom label, dialogs) changes
     # those cells, and finish_frame turns only the untouched ones see-through
@@ -270,15 +270,15 @@ def draw_map(console, engine, t: float, settings, hover=None, path=None, tileset
     hole["bg"] = HOLE
 
 
-MEMORY_SHADE = 0.3      # remembered (explored, out of sight) cells, in own-colour textures
+MEMORY_SHADE = 0.3      # remembered (explored, out of sight) cells, in own-color textures
 _SHADE = None           # last _draw_map's per-cell brightness, 0-1 (same shape as the view)
 
 
-def own_colours(con, engine) -> None:
-    """Texture colours "lit" / "flat": cells showing one of the pack's images get a grey
-    foreground - just how bright the cell is - instead of the game's colour, so tcod's
-    tile-times-foreground keeps the image's own colours. Font glyphs (things without art) keep
-    the game's colours; they're white masks and would lose their meaning otherwise."""
+def own_colors(con, engine) -> None:
+    """Texture colors "lit" / "flat": cells showing one of the pack's images get a gray
+    foreground - just how bright the cell is - instead of the game's color, so tcod's
+    tile-times-foreground keeps the image's own colors. Font glyphs (things without art) keep
+    the game's colors; they're white masks and would lose their meaning otherwise."""
     if _SHADE is None or textures.current is None:
         return
     rgb = con.rgb
@@ -291,8 +291,8 @@ def own_colours(con, engine) -> None:
     if p.crouched and not p.in_vent and not p.hidden_in and 0 <= px < w and 0 <= py < h:
         k[px, py] *= CROUCH_SHADE                       # still shows you're low
     art = (cells["ch"] >= textures.PUA) & (cells["ch"] < textures.PUA + len(textures.THINGS))
-    grey = np.repeat((k * 255).astype(np.uint8)[..., None], 3, -1)
-    cells["fg"][art] = grey[art]
+    gray = np.repeat((k * 255).astype(np.uint8)[..., None], 3, -1)
+    cells["fg"][art] = gray[art]
 
 
 def _draw_map(console, engine, t: float, settings, hover=None, path=None) -> None:
@@ -325,7 +325,7 @@ def _draw_map(console, engine, t: float, settings, hover=None, path=None) -> Non
     out["ch"] = np.where(vis | mem, textures.tile_glyphs(tiles, g["ch"]), ord(" "))
     out["fg"] = np.where(vis[..., None], lit_fg, np.where(mem[..., None], mem_fg, 0)).astype(np.uint8)
     out["bg"] = np.where(vis[..., None], lit_bg, np.where(mem[..., None], mem_bg, 0)).astype(np.uint8)
-    # how bright each cell is, for textures in their own colours (own_colours): lighting, or
+    # how bright each cell is, for textures in their own colors (own_colors): lighting, or
     # (flat) full where you can see; remembered cells dim either way, so you can tell them apart
     flat = getattr(settings, "texture_colors", "game") == "flat"
     seen_k = np.ones_like(light) if flat else np.clip(0.3 + light * 1.35, 0.3, 1.0)
@@ -379,7 +379,7 @@ def _draw_map(console, engine, t: float, settings, hover=None, path=None) -> Non
             put(console, engine, x, y, textures.glyph("noisemaker", "♪"), C.WARN if int(t * 6) % 2 else C.WHITE)
     for item in d.items:
         if engine.visible[item.x, item.y] or (d.explored[item.x, item.y] and ITEMS[item.kind].key):
-            col = item.fg if engine.visible[item.x, item.y] else C.DARK_GREY
+            col = item.fg if engine.visible[item.x, item.y] else C.DARK_GRAY
             put(console, engine, item.x, item.y, textures.glyph(item.kind, item.ch), col)
     for c in d.containers:
         if d.explored[c.x, c.y]:

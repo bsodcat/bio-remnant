@@ -1,6 +1,6 @@
 """The NOSTROMO: 78 x 20 text art for the title backdrop, drawn in tcod-paint (nostromo.txt).
 
-Nose to the left. FG/BG rows use NOSTROMO_PALETTE keys; ' ' = no colour (whatever is behind
+Nose to the left. FG/BG rows use NOSTROMO_PALETTE keys; ' ' = no color (whatever is behind
 shows through). Drawn by ui/backdrop.py, which also adds the blinking navigation lights.
 """
 NOSTROMO_CHARS = [

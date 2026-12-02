@@ -11,7 +11,7 @@ Package map (grep for "tcod:" to find every place a tcod feature is used):
     game/shipgen.py    builds decks on the blueprints: shaped BSP side rooms, hidden rooms, doors, vents
     game/world.py      Deck / Door / Light / Ship data, pathing graphs, lighting
     game/entities.py   player, the Remnant, custodian drones, items, containers
-    game/items.py      item catalogue and what they do
+    game/items.py      item catalog and what they do
     game/ai.py         the Remnant's brain, the "director", drone patrols
     game/engine.py     time, actions, noise, stealth, objectives, the message log
     game/lore.py       crew names, logs, terminal contents

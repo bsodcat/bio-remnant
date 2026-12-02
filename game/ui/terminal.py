@@ -156,7 +156,7 @@ class TerminalScreen(State):
         console.print(x + 2, y + h - 2, hints.pick("↑↓/mouse select · Enter open · wheel scroll · Esc log off · ",
                                               "D-pad select · A open · right stick scroll · B log off · ")
                                    + "ship time is running", fg=C.TERM_DIM, bg=C.TERM_BG)
-        # CRT scanlines + a faint roll bar, straight onto the console's colour arrays
+        # CRT scanlines + a faint roll bar, straight onto the console's color arrays
         if self.app.settings.flicker:
             rgb = console.rgb[x + 1:x + w - 1, y + 1:y + h - 1]
             rows = np.arange(rgb.shape[1])

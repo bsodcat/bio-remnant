@@ -8,7 +8,7 @@ into the console cells exactly where it always was, so the menu looks the same u
 A click pushes the body away from the pointer and further back into the dark:
     - velocity: away from where you clicked (click the left end, it goes right)
     - depth z: scale = 1 / (1 + z); each click multiplies the distance
-    - spin: an off-centre click twists it
+    - spin: an off-center click twists it
 Momentum bleeds off exponentially. Bodies bounce off the screen edges, off the options box
 (solid, never moved - so nothing hides behind it and everything stays clickable) and off each
 other (boxes, elastic with some loss, the heavy logo shoves the small lines about) - but only
@@ -21,7 +21,7 @@ scaled with the parent - and carry on with its velocity, depth and spin (spin tu
 parts' own sideways speed), plus a small burst outwards. A click that breaks something shoves
 the part under the pointer. Parts can break again, down to single letters.
 
-Positions are screen cells (the centre of the body); depth only shrinks it about that centre.
+Positions are screen cells (the center of the body); depth only shrinks it about that center.
 A pushed body is drawn as a GPU sprite (like the departing ship): the little console is
 rendered to a texture by tcod and drawn scaled and rotated, additively, so black is see-through.
 Without an SDL renderer (headless tests) it falls back to cells, unscaled.
@@ -42,7 +42,7 @@ PUSH = 12.0             # speed a click adds (cells/s, as seen on screen)
 DEPTH_PUSH = 0.045       # each click sends a body this much further away, relative to its distance
 DAMP = 0.0025              # momentum lost per second (exponential)
 DEPTH_DAMP = 1.4
-SPIN = 3.0              # degrees/s of spin per cell of off-centre click
+SPIN = 3.0              # degrees/s of spin per cell of off-center click
 SPIN_DAMP = 0.007
 MAX_SPIN = 160.0
 BOUNCE = 0.58           # restitution, walls and bodies
@@ -64,7 +64,7 @@ class Body:
         the piece with its top-left at (x, y); `parts` = what it breaks into (see Part)."""
         self.name, self.home, self.w, self.h, self.draw_fn = name, (x, y), w, h, draw
         self.parts = tuple(parts)
-        self.pos = np.array([x + w / 2, y + h / 2], np.float64)   # centre, cells
+        self.pos = np.array([x + w / 2, y + h / 2], np.float64)   # center, cells
         self.vel = np.zeros(2)
         self.z = self.vz = self.angle = self.spin = 0.0
         self.damage = 0.0
@@ -118,7 +118,7 @@ class Field:
 
     # ---------------------------------------------------------------- geometry
     def screen_box(self, b: Body) -> tuple[float, float, float, float]:
-        """Centre x, y and size w, h on screen (cells)."""
+        """Center x, y and size w, h on screen (cells)."""
         s = b.scale
         return b.pos[0], b.pos[1], b.w * s, b.h * s
 
@@ -164,19 +164,19 @@ class Field:
                 kids, key=lambda k: (k.pos[0] - x) ** 2 + ((k.pos[1] - y) * ASPECT) ** 2)
             b.damage += CLICK_DAMAGE
         cx, cy, w, h = self.screen_box(b)
-        off = np.array([cx - x, (cy - y) * ASPECT])           # click -> centre, square units
+        off = np.array([cx - x, (cy - y) * ASPECT])           # click -> center, square units
         n = np.linalg.norm(off)
         if n < 0.5:
             ang = self.rng.uniform(0, math.tau)
             d = np.array([math.cos(ang), math.sin(ang)])
         else:
             d = off / n
-        # a click well off-centre along a long line mostly pushes along it; give it some lift too
+        # a click well off-center along a long line mostly pushes along it; give it some lift too
         d = d + np.array([0.0, self.rng.uniform(-0.35, 0.35)])
         d /= np.linalg.norm(d)
         b.vel += np.array([d[0], d[1] / ASPECT]) * PUSH
         b.vz += DEPTH_PUSH * (1.0 + b.z) * DEPTH_DAMP          # moves it ~DEPTH_PUSH*(1+z) back
-        torque = (-off[0] * d[1] + off[1] * d[0])              # off-centre clicks twist it
+        torque = (-off[0] * d[1] + off[1] * d[0])              # off-center clicks twist it
         b.spin = max(-MAX_SPIN, min(MAX_SPIN, b.spin + torque * SPIN + self.rng.uniform(-15, 15)))
         b.awake = True
         self.touched = True
@@ -190,7 +190,7 @@ class Field:
         omega = math.radians(b.spin)
         kids = []
         for name, rx, ry, w, h, draw, sub in b.parts:
-            # the part's centre relative to the parent's, turned and scaled like the parent
+            # the part's center relative to the parent's, turned and scaled like the parent
             lx, ly = rx + w / 2 - b.w / 2, (ry + h / 2 - b.h / 2) * ASPECT      # square units
             px, py = (lx * ca - ly * sa) * s, (lx * sa + ly * ca) * s
             k = Body(name, 0, 0, w, h, draw, sub)
@@ -279,8 +279,8 @@ class Field:
         ax, ay, aw, ah = self.avoid
         if not (aw and ah):
             return
-        centre = np.array([ax + aw / 2, ay + ah / 2])
-        d = b.pos - centre
+        center = np.array([ax + aw / 2, ay + ah / 2])
+        d = b.pos - center
         half = self.half(b)
         ox = half[0] + aw / 2 - abs(d[0])
         oy = half[1] + ah / 2 - abs(d[1])

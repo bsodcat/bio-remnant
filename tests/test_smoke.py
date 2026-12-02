@@ -470,7 +470,7 @@ class UITests(unittest.TestCase):
             self.assertIsNone(self.app.top.category)
             self.assertEqual(self.app.top.menu.cursor, i)
         self.app.top.menu.cursor = 0
-        self.send(ev_key(K.RETURN), ev_key(K.DOWN), ev_key(K.RETURN), ev_key(K.ESCAPE))  # font list, cancelled
+        self.send(ev_key(K.RETURN), ev_key(K.DOWN), ev_key(K.RETURN), ev_key(K.ESCAPE))  # font list, canceled
         self.assertIsInstance(self.app.top, OptionsScreen)
         self.send(ev_key(K.ESCAPE), ev_key(K.ESCAPE))
         self.app.push(HelpScreen(self.app))
@@ -611,16 +611,16 @@ class UITests(unittest.TestCase):
         self.send(ev_key(K.RIGHT))
         self.assertEqual(s.font_scale, 2)
 
-    def test_help_colour_markup(self):
-        """How to play: {tag|text} colours survive wrapping and never show as braces."""
+    def test_help_color_markup(self):
+        """How to play: {tag|text} colors survive wrapping and never show as braces."""
         import re
-        from game.ui.base import TAG_COLOURS, wrap, wrap_rich
+        from game.ui.base import TAG_COLORS, wrap, wrap_rich
         from game.ui.title import HELP, HelpScreen
         lines = wrap_rich("  {k|E / Enter}  open the {d|door} now", 12)
         self.assertEqual([[t for t, _ in ln] for ln in lines][0][0], "  ")
         runs = [r for ln in lines for r in ln]
-        self.assertIn(("E / Enter", TAG_COLOURS["k"]), runs)
-        self.assertIn(("door", TAG_COLOURS["d"]), runs)
+        self.assertIn(("E / Enter", TAG_COLORS["k"]), runs)
+        self.assertIn(("door", TAG_COLORS["d"]), runs)
         plain = re.sub(r"\{[a-z]\|([^{}]*)\}", r"\1", HELP)
         self.assertEqual(["".join(t for t, _ in ln) for ln in wrap_rich(HELP, 100)], wrap(plain, 100))
         for w in (101, 57, 40):                  # fits, and loses no words
@@ -732,7 +732,7 @@ class UITests(unittest.TestCase):
         self.assertNotIn("LIVE", top_row())
 
     def test_crt_geometry(self):
-        """The CRT curve maps the screen centre 1:1, round-trips, and its textures are sane."""
+        """The CRT curve maps the screen center 1:1, round-trips, and its textures are sane."""
         from game import present as P
         pts = np.random.default_rng(1).uniform(-1, 1, (200, 2)).astype(np.float32)
         self.assertTrue(np.allclose(P.unwarp(P.warp(pts)), pts, atol=1e-4))

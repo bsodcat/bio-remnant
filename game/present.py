@@ -5,14 +5,14 @@ Most frames go through tcod's Context.present. A frame is built by hand here whe
       ui/backdrop.ShipSprite), or
     - the CRT shader is on (Options > CRT shader).
 
-The CRT look is modelled on CRT-Royale (libretro): scanlines, an aperture-grille phosphor mask,
+The CRT look is modeled on CRT-Royale (libretro): scanlines, an aperture-grille phosphor mask,
 bloom / halation and barrel curvature - no bezel, so nothing covers the text. The game draws
 with SDL's 2D renderer (Direct3D / Metal / OpenGL, whichever SDL picks), which can't run custom
 shader code, so the effect is built from GPU render passes instead:
 
     1. console -> texture (tcod.render.SDLConsoleRender); sprites drawn on top in a render target
     2. that picture is drawn onto a curved triangle mesh (Renderer.geometry) - barrel distortion
-       with the centre at 100% scale - then again additively to win back the mask's brightness
+       with the center at 100% scale - then again additively to win back the mask's brightness
     3. a scanline + phosphor-mask texture is multiplied over it 1:1 with the real screen pixels:
        2 px scanlines and a 2 px magenta/green aperture grille (done after the curve, so the
        fine pattern never gets resampled into moire)
@@ -31,7 +31,7 @@ import tcod.event
 
 CURVE = 0.02           # barrel distortion: corners pulled in ~4% (0 = flat)
 SCANLINE_DARK = 0.6    # brightness of the dark row of each 2 px scanline pair
-MASK_DIM = 0.72        # aperture grille: the colours a stripe lets through less of
+MASK_DIM = 0.72        # aperture grille: the colors a stripe lets through less of
 MESH = (48, 32)        # curvature mesh resolution (quads across, down)
 
 
@@ -118,16 +118,16 @@ class Presenter:
 
     def draw_mesh(self, tex, brightness: float) -> None:
         xy, uv, idx = self.mesh
-        colour = np.full((len(xy), 4), brightness, np.float32)
-        colour[:, 3] = 1.0
-        self.renderer.geometry(tex, xy, colour, uv, idx)
+        color = np.full((len(xy), 4), brightness, np.float32)
+        color[:, 3] = 1.0
+        self.renderer.geometry(tex, xy, color, uv, idx)
 
     # ---------------------------------------------------------------- frames
     def present(self, console, tileset, sprites, integer_scaling: bool, crt: bool, smooth: bool = True,
                 layer=None) -> bool:
         """Draw this frame by hand if it needs it. False = use Context.present instead.
         smooth=False (Options > Display > Smooth scaling off) always draws by hand, so the picture
-        is stretched to the window nearest-neighbour: crisp pixels, no bilinear blur.
+        is stretched to the window nearest-neighbor: crisp pixels, no bilinear blur.
         layer (render.MapLayer) is the textured map, drawn under the console (see draw_layer)."""
         import tcod.render
         import tcod.sdl.render as R
@@ -178,7 +178,7 @@ class Presenter:
 
     def draw_layer(self, layer, font) -> None:
         """The textured map: its console drawn with its own tileset (one texture per cell, at the
-        pack's image size), scaled by the zoom - a whole number, nearest neighbour - into the map
+        pack's image size), scaled by the zoom - a whole number, nearest neighbor - into the map
         area, clipped to it. Texture pixels never take the font cell's shape."""
         import tcod.render
         import tcod.sdl.render as R

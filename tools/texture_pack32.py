@@ -1,7 +1,7 @@
 """Draw the 32 x 32 sample map texture packs, one .png per thing:
 
-    station32          greys with alpha, for Options > Display > Texture colours = Game tint
-    station32-colour   the same drawings painted in their own colours (texture_pack.RAMP), for
+    station32          grays with alpha, for Options > Display > Texture colors = Game tint
+    station32-color   the same drawings painted in their own colors (texture_pack.RAMP), for
                        Own + lighting / Own, unlit
 
     python tools/texture_pack32.py [outdir=textures] [--preview=some/where.png]
@@ -325,7 +325,7 @@ def specimen_tank() -> base.Tile:
 
 
 def reactor_core() -> base.Tile:
-    """Reactor core: glowing rings around a white-hot centre."""
+    """Reactor core: glowing rings around a white-hot center."""
     t = T().ellipse(16, 16, 15, 15, 0.45)
     t.ellipse(16, 16, 12, 12, 1.0, ring=0.15).ellipse(16, 16, 7, 7, 0.85, ring=0.25)
     t.ellipse(16, 16, 3.5, 3.5, 1.0)
@@ -542,7 +542,7 @@ def fire(alt: bool) -> base.Tile:
     return t
 
 
-# items: smaller, centred, so the floor shows round them
+# items: smaller, centered, so the floor shows round them
 
 def noisemaker() -> base.Tile:
     t = T().ellipse(12, 21, 6, 5, 0.9).ellipse(12, 20, 3, 2, 0.4).rect(16, 8, 18, 20, 0.9)
@@ -625,7 +625,7 @@ def build() -> dict[str, np.ndarray]:
 
 
 def contact_sheet(art: dict[str, np.ndarray], out: Path, painted: bool) -> None:
-    """Every image on a dark ground, 3x size (painted ones as they are, greys as greys)."""
+    """Every image on a dark ground, 3x size (painted ones as they are, grays as grays)."""
     cols = 10
     rows = math.ceil(len(art) / cols)
     img = np.zeros((rows * S, cols * S, 3), np.uint8)
@@ -640,9 +640,9 @@ def contact_sheet(art: dict[str, np.ndarray], out: Path, painted: bool) -> None:
 def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     where = Path(args[0]) if args else base.ROOT / "textures"
-    grey = build()
-    painted = {name: base.paint(name, rgba) for name, rgba in grey.items()}
-    for pack, images in (("station32", grey), ("station32-colour", painted)):
+    gray = build()
+    painted = {name: base.paint(name, rgba) for name, rgba in gray.items()}
+    for pack, images in (("station32", gray), ("station32-color", painted)):
         out = where / pack
         out.mkdir(parents=True, exist_ok=True)
         for name, rgba in images.items():
@@ -652,8 +652,8 @@ def main() -> None:
         if a.startswith("--preview="):            # not in textures/, or it'd be read as art
             p = Path(a.split("=", 1)[1])
             contact_sheet(painted, p, True)
-            contact_sheet(grey, p.with_name(p.stem + "-grey" + p.suffix), False)
-            print("wrote", p, "and", p.with_name(p.stem + "-grey" + p.suffix))
+            contact_sheet(gray, p.with_name(p.stem + "-gray" + p.suffix), False)
+            print("wrote", p, "and", p.with_name(p.stem + "-gray" + p.suffix))
 
 
 if __name__ == "__main__":

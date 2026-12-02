@@ -9,15 +9,15 @@ without an image keeps its font glyph. Choose a pack in Options > Display > Map 
                    should be the same size (odd ones out are scaled to the most common). The
                    map is drawn on its own grid of that size, never the font's cell shape, so
                    nothing is stretched: each texture pixel is a whole number of screen pixels
-                   (1x-4x, the zoom), always nearest neighbour
-    transparency   the image's alpha channel; or magenta (255, 0, 255) as the key colour;
-                   or, for a plain black-and-white (grey) image, brightness. A solid image in
-                   colour is drawn as it is, filling its cell
-    colour         Options > Display > Texture colours (config.TEXTURE_COLORS). "Game tint":
-                   images are tinted by the game's colours and lighting (tcod multiplies tile
-                   RGB by the cell's foreground), so draw them white / grey. "Own + lighting"
-                   and "Own, unlit": the images keep their own colours - the foreground is set
-                   to a plain grey (render.own_colours), only darkening them by the light, or
+                   (1x-4x, the zoom), always nearest neighbor
+    transparency   the image's alpha channel; or magenta (255, 0, 255) as the key color;
+                   or, for a plain black-and-white (gray) image, brightness. A solid image in
+                   color is drawn as it is, filling its cell
+    color         Options > Display > Texture colors (config.TEXTURE_COLORS). "Game tint":
+                   images are tinted by the game's colors and lighting (tcod multiplies tile
+                   RGB by the cell's foreground), so draw them white / gray. "Own + lighting"
+                   and "Own, unlit": the images keep their own colors - the foreground is set
+                   to a plain gray (render.own_colors), only darkening them by the light, or
                    not at all where you can see. Remembered cells are dimmed in every mode.
 
 How it's drawn: with a pack on, the map is a layer of its own (render.draw_map): a small
@@ -138,8 +138,8 @@ def _rgba(path: Path) -> np.ndarray:
         a[key] = 0
         return a
     if not ((rgb[..., 0] == rgb[..., 1]) & (rgb[..., 1] == rgb[..., 2])).all():
-        return a                                # coloured and solid: drawn as it is
-    # no alpha, no key colour, no colour: a white-on-black image, so brightness is coverage
+        return a                                # colored and solid: drawn as it is
+    # no alpha, no key color, no color: a white-on-black image, so brightness is coverage
     lum =(rgb[..., 0] * 299 + rgb[..., 1] * 587 + rgb[..., 2] * 114) // 1000
     out = np.zeros_like(a)
     out[..., :3] = 255
@@ -148,7 +148,7 @@ def _rgba(path: Path) -> np.ndarray:
 
 
 def nearest(tile: np.ndarray, w: int, h: int) -> np.ndarray:
-    """Scale an RGBA tile to w x h by nearest neighbour - every output pixel is one source pixel,
+    """Scale an RGBA tile to w x h by nearest neighbor - every output pixel is one source pixel,
     never a blend, so tiles stay crisp at any size (no bilinear smearing)."""
     th, tw = tile.shape[:2]
     if (tw, th) == (w, h):
@@ -229,7 +229,7 @@ _map_ts: tuple | None = None
 def map_tileset(font: tcod.tileset.Tileset) -> tcod.tileset.Tileset:
     """The map layer's tileset: tiles the size of the pack's images, holding each image as drawn
     and every font glyph fitted to that shape - letters and symbols scaled up by whole numbers
-    and centred, walls / pipes / shading stretched to the edges so they still join. Built once
+    and centered, walls / pipes / shading stretched to the edges so they still join. Built once
     per font and pack."""
     global _map_ts
     from .fonts import game_glyphs
