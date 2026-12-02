@@ -42,8 +42,8 @@ def manager_logs(rng, c, cold_code: str, cold_name: str) -> list[tuple[str, str]
     return [
         (f"{stamp(rng, 212)} R-0 intake", (
             f"Dr. {m}, research lead.\n\nSpecimen R-0 recovered intact from the Kessra IV "
-            "ruin - dormant, encysted, roughly 40 kg. Halvorsen-Okafor want it alive and "
-            "they want it quiet. Containment B-3. Nobody touches it without my say-so.")),
+            "ruin - dormant, encysted, roughly 40 kg. Halvorsen-Okafor wants it alive and "
+            "wants it quiet. Containment B-3. Nobody touches it without my say-so.")),
         (f"{stamp(rng, 215)} It is not dormant", (
             "The cyst wall thinned 30% overnight. It responds to sound - not light, SOUND. "
             "Footsteps in the corridor set off movement inside the cyst. Told everyone on "
@@ -145,7 +145,7 @@ def bridge_logs(rng, c) -> list[tuple[str, str]]:
             f"Pilot {p}. Holding station over Kessra IV. The ruin's thermal signature "
             "spiked again when the surface team cut into the inner chamber.")),
         (f"{stamp(rng, 218)} Nav log", (
-            "Course locked for the relay at Tesh. 61 days. We won't survive that long."
+            "Course locked for the relay at Tesh. 61 days. We won't survive that long. "
             "We don't have the rations.")),
     ]
 
@@ -155,9 +155,9 @@ def bridge_logs(rng, c) -> list[tuple[str, str]]:
 AMBIENT = [
     ("Maintenance ticket #{n}", "Vent grate in {room} rattles. Replaced fasteners twice. "
      "Something keeps working them loose from the inside. Next time someone calls me, "
-     "I'll be in the lounge, I have a feeling that pipe near {room} is gonna act up soon."),
+     "I'll be in the lounge. I have a feeling that pipe near {room} is gonna act up soon."),
     ("Shift roster", "{a} and {b} swapped nights again. Third time this week. Somebody tell "
-     "Payroll. Oh and one more thing, don't annoy {a} this week he's had it rough already."),
+     "Payroll. Oh, and one more thing: don't annoy {a} this week. He's had it rough already."),
     ("Re: noises", "It's the hull cooling, {a}. Ships creak. Go back to sleep."),
     ("Re: Re: noises", "Ships don't creak in a rhythm, {b}."),
     ("Medical note", "{a} reports insomnia, auditory hallucinations ('breathing in the walls'). "
@@ -198,13 +198,13 @@ def ambient(rng: random.Random, c: dict[str, str], room: str, k: int) -> list[tu
 # {first} = another crew member's first name
 HIDEOUT_NOTES = [
     "Nobody checks the crawlspaces. I've got water, a light, and the grate wedged shut. "
-    "I have a nitrogen tank slowly opened near the vent, It can't smell me up here, It can't.",
+    "I have a nitrogen tank slowly opened near the vent. It can't smell me up here. It can't.",
     "Day four in the void. I hear it in the ducts at night, passing. It doesn't make much noise anymore.",
-    "The screams are fewer and farther between, I took a soccer ball from {first}'s room, Nik is my friend now.",
+    "The screams are fewer and farther between. I took a soccer ball from {first}'s room. Nik is my friend now.",
     "Moved the good supplies up here before the lockdown. If you found this, don't stay too long.",
     "Company manifest says this compartment doesn't exist. Good. Neither do I, as far as It knows.",
     "I keep the light off. The thing sees the glow through the grate slats. Learned that the hard way.",
-    "It doesn't react to extreme cold, but it doesn't like heat. The stun baton does nothing, it just angers it.",
+    "It doesn't react to extreme cold, but it doesn't like heat. The stun baton does nothing. It just angers it.",
 ]
 
 
@@ -250,26 +250,26 @@ SCIENTIST = [
     "is its apparent ability to reproduce the structural properties of foreign biological "
     "material.",
     "Yesterday, a tissue sample from the moon below was tested against human blood, even though I explicitly told "
-    "{surname} not to use our own blood and use the mice instead, he was so excited he forgot to log the tools out.",
-    "This morning, the sample had developed something resembling a vascular system, however it consumed the way a slime "
-    "mold would, but there was no reaction to external stimuli, it only reacted to proteins enriched in an oxygen environment.\n"
+    "{surname} not to use our own blood and to use the mice instead. He was so excited he forgot to log the tools out.",
+    "This morning, the sample had developed something resembling a vascular system. It fed the way a slime "
+    "mold would, but there was no reaction to external stimuli; it only reacted to proteins enriched in an oxygen environment.\n"
     "Dr. {surname} believes this is merely an adaptive response.\n"
-    "I am less convinced. Our deadline was pulled and we have 2 cycles to turn around and head back. I don't want to bother "
-    "the commander with this but I should've told them about its resistance to cryogenics, we don't have long term storage "
-    "for this thing in the 30 month journey back, I don't know what to do.",
+    "I am less convinced. Our deadline was pulled, and we have two cycles to turn around and head back. I don't want to bother "
+    "the commander with this, but I should've told them about its resistance to cryogenics. We don't have long-term storage "
+    "for this thing on the 30-month journey back. I don't know what to do.",
     "I have requested that we discontinue live exposure testing.",
     ("Private research log - medical ward",
      "I found the remains of the missing personnel in the specimen's chamber.\n"
-     "They were discovered in the vents outside the captain's quarters, obviously everyone's on their toes. "
-     "We held a couple people in the brig for hiding medical supplies and makeshift EMPs in their rooms. "
-     "Anyways, my analysis was that whatever kind of biology we're looking at here is aggressive, the "
-     "way it tore through bone like it was butter, complete disregard for the size and shape of arteries.\n"
+     "They were discovered in the vents outside the captain's quarters. Obviously, everyone's on their toes. "
+     "We held a couple of people in the brig for hiding medical supplies and makeshift EMPs in their rooms. "
+     "Anyway, my analysis was that whatever kind of biology we're looking at here is aggressive: it "
+     "tore through bone like it was butter, with complete disregard for the size and shape of arteries.\n"
      "There were no identifiable limbs. No real organs. It was a mass of human tissue glued together by green something, "
-     "only vaguely human. After we quarantined the area, I held a sample myself, "
-     "after a while the green resin like substance fell apart. I never did find out why.\n"
+     "only vaguely human. After we quarantined the area, I held a sample myself. "
+     "After a while, the green resin-like substance fell apart. I never did find out why.\n"
      "It had faces. It had her face.\n"
-     "Not complete faces. A jaw, bones in impossible shapes, there was something keeping it alive. "
-     "Something inteligent.\n"
+     "Not complete faces. A jaw, bones in impossible shapes. There was something keeping it alive. "
+     "Something intelligent.\n"
      "One of them was speaking.\n"
      "I recognized the voice.\n"
      "It belonged to Dr. {scientist3}.\n"
@@ -305,12 +305,11 @@ MEDIC = [
      "Internal components showed extensive organic contamination.\n"
      "The strange part is not the contamination.\n"
      "The unit's central processing core has been replaced.\n"
-     "Something has grown around it, it's some sort of resin-like substance.\n"
+     "Something has grown around it: some sort of resin-like substance.\n"
      "I can see electrical impulses traveling through what appears to be living tissue. The unit "
      "is still functioning, but its behavior is no longer consistent with its original "
      "programming.\n"
-     "It keeps asking where the other units are. I wonder if it caught what it's seen in its "
-     "camera lens.\n"
+     "It keeps asking where the other units are. I wonder if its camera caught what it saw.\n"
      "I have pulled its memory core for an immediate investigation."),
 ]
 
@@ -349,7 +348,7 @@ MECHANIC = [
      "It's not a virus. It doesn't rewrite code. It doesn't even appear to understand the "
      "architecture of the systems it's interacting with.\n"
      "It sends electrical patterns through the Custodians.\n"
-     "The units respond by performing maintenance tasks. And these high-pitched chirps, I think "
+     "The units respond by performing maintenance tasks. And these high-pitched chirps - I think "
      "it's reprogrammed them.\n"
      "Opening doors. Moving equipment. Disabling lights. Repairing ventilation.\n"
      "It is using them as hands.\n"
@@ -359,11 +358,11 @@ MECHANIC = [
     ("Unsent message",
      "I think it remembers them.\n"
      "Not their memories. Not their thoughts.\n"
-     "It mimics them, it's getting better at it.\n"
+     "It mimics them. It's getting better at it.\n"
      "When I saw them pick up {engineer}'s body, I swear I saw something I-\n"
      "It has started recreating sounds recorded throughout the station. Conversations. Emergency "
      "announcements. Personal logs.\n"
-     "Last night, I heard my wife calling my name through my wall, there's just empty space out there.\n"
+     "Last night, I heard my wife calling my name through my wall. There's just empty space out there.\n"
      "My wife died eleven years ago!\n"
      "I checked the recording archives inside my room. And exterior cameras.\n"
      "There was no recording of her voice. Nothing out there.\n"
@@ -469,7 +468,7 @@ WAKE = {
         "Quarantine observation, Deck B. You are strapped to a medical gurney, the straps "
         "slack. The sedation monitor beside you reads ERROR. The lights stutter. Somewhere "
         "above the ceiling, something heavy shifts its weight and goes still.",
-        "Patient: systems technician, sedated for observation after suit breach on the "
+        "Patient: systems technician, sedated for observation after a suit breach on the "
         "Kessra surface run. Vitals normal. Sedation cycle: 72h. Do not wake without "
         "Dr. {manager}'s approval."),
     "cryo": (
@@ -477,7 +476,7 @@ WAKE = {
         "Cryogenics, Deck B. Frost cracks off the lid as it swings up. The stasis monitor "
         "flashes EMERGENCY THAW - POWER FAULT. The other pods are dark. The lights stutter. "
         "Somewhere above the ceiling, something heavy shifts its weight and goes still.",
-        "Patient: systems technician, placed in cryo-stasis for observation after suit breach "
+        "Patient: systems technician, placed in cryo-stasis for observation after a suit breach "
         "on the Kessra surface run. Vitals normal. Stasis cycle: 72h. Do not thaw without "
         "Dr. {manager}'s approval."),
 }

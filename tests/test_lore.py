@@ -40,6 +40,23 @@ class LoreTests(unittest.TestCase):
                 self.assertNotIn("\n ", body)
                 self.assertIsNone(RUN_TOGETHER.search(body), RUN_TOGETHER.search(body))
 
+    def test_terminal_logs_and_story_text_read_cleanly(self):
+        """The fixed logs, ambient filler, intros and ending: no sentences run together."""
+        rng = random.Random(3)
+        c = lore.crew(rng)
+        texts = []
+        for title, body in (lore.manager_logs(rng, c, "1234", "Cold Storage") + lore.security_logs(rng, c)
+                            + lore.comms_logs(rng, c, "5678") + lore.captain_logs(rng, c, "ABCD-1234")
+                            + lore.engineer_logs(rng, c, "9012", "Coolant Room") + lore.bridge_logs(rng, c)
+                            + lore.locked_room_transcript(rng)
+                            + lore.ambient(rng, c, "Galley", len(lore.AMBIENT))):
+            texts += [title, body]
+        texts += [lore.intro(w) for w in lore.WAKE] + [p for _, p in lore.WAKE.values()]
+        texts += [lore.VICTORY] + [line for s in lore.CUSTODIAN_SCRIPTS for line in s]
+        for text in texts:
+            with self.subTest(text=text[:40]):
+                self.assertIsNone(RUN_TOGETHER.search(text), RUN_TOGETHER.search(text))
+
     def test_hideout_notes_name_someone_else(self):
         c = lore.crew(random.Random(2))
         for seed in range(30):
