@@ -174,6 +174,26 @@ class TextureTests(unittest.TestCase):
         for thing in ("wall", "floor", "door_closed", "medstation", "vent", "player", "remnant", "locker"):
             self.assertIn(thing, art)
 
+    def test_every_bundled_pack_loads_at_its_size(self):
+        """derelict / derelict-colour (16x32) and station32 / station32-colour (32x32); the
+        -colour packs keep their own colours, even the solid ones."""
+        root = Path(__file__).resolve().parent.parent / "textures"
+        for name, size in (("derelict", (16, 32)), ("derelict-colour", (16, 32)),
+                           ("station32", (32, 32)), ("station32-colour", (32, 32))):
+            with self.subTest(pack=name):
+                if not (root / name).is_dir():
+                    self.skipTest("run tools/texture_pack.py and texture_pack32.py first")
+                art, got, unknown = textures.load(root / name)
+                self.assertEqual((got, unknown), (size, []))
+                self.assertEqual(len(art), 59)
+                rgb = np.stack([a[..., :3] for a in art.values()]).astype(int)
+                coloured = (rgb[..., 0] != rgb[..., 1]) | (rgb[..., 1] != rgb[..., 2])
+                self.assertEqual(coloured.any(), name.endswith("-colour"))
+                if name.endswith("-colour"):
+                    floor = art["floor"]
+                    self.assertTrue((floor[..., 3] == 255).all())              # solid
+                    self.assertFalse((floor[..., 0] == floor[..., 1]).all())   # and still coloured
+
 
 class SaveFolderTests(unittest.TestCase):
     def test_saves_go_in_saves_and_old_ones_come_along(self):

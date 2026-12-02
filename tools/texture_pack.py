@@ -1,4 +1,6 @@
-"""Draw the sample map texture pack "derelict" - textures/derelict/, one .png per thing.
+"""Draw the sample map texture packs, one .png per thing: "derelict" (greys, for Texture
+colours = Game tint) and "derelict-colour" (the same drawings painted in their own colours,
+for Own + lighting / Own, unlit) - textures/derelict/ and textures/derelict-colour/.
 
     python tools/texture_pack.py [outdir=textures] [--preview=some/where.png]
     python tools/texture_pack.py --list          every file name a pack can use
@@ -30,11 +32,12 @@ TW, TH = 16, 32
 
 
 class Tile:
-    """A 16x32 canvas: v = brightness 0..1, a = coverage 0..1."""
+    """A canvas (16x32 unless told otherwise): v = brightness 0..1, a = coverage 0..1."""
 
-    def __init__(self):
-        self.v = np.zeros((TH, TW), np.float32)
-        self.a = np.zeros((TH, TW), np.float32)
+    def __init__(self, w: int = TW, h: int = TH):
+        self.w, self.h = w, h
+        self.v = np.zeros((h, w), np.float32)
+        self.a = np.zeros((h, w), np.float32)
 
     def rect(self, x0, y0, x1, y1, v=1.0, a=1.0):
         """Fill [x0, x1) x [y0, y1)."""
@@ -47,7 +50,7 @@ class Tile:
         return self.rect(x0, y0, x0 + t, y1, v, a).rect(x1 - t, y0, x1, y1, v, a)
 
     def dot(self, x, y, v=1.0, a=1.0):
-        if 0 <= x < TW and 0 <= y < TH:
+        if 0 <= x < self.w and 0 <= y < self.h:
             self.v[y, x], self.a[y, x] = v, a
         return self
 
@@ -58,21 +61,21 @@ class Tile:
         return self
 
     def ellipse(self, cx, cy, rx, ry, v=1.0, a=1.0, ring=None):
-        yy, xx = np.mgrid[0:TH, 0:TW]
+        yy, xx = np.mgrid[0:self.h, 0:self.w]
         d = ((xx + 0.5 - cx) / rx) ** 2 + ((yy + 0.5 - cy) / ry) ** 2
         m = d <= 1 if ring is None else (d <= 1) & (d >= (1 - ring) ** 2)
         self.v[m], self.a[m] = v, a
         return self
 
     def rgba(self) -> np.ndarray:
-        out = np.zeros((TH, TW, 4), np.uint8)
+        out = np.zeros((self.h, self.w, 4), np.uint8)
         out[..., :3] = (np.clip(self.v, 0, 1) * 255).astype(np.uint8)[..., None]
         out[..., 3] = (np.clip(self.a, 0, 1) * 255).astype(np.uint8)
         return out
 
 
-def noise(seed: int, amt: float) -> np.ndarray:
-    return np.random.default_rng(seed).uniform(-amt, amt, (TH, TW)).astype(np.float32)
+def noise(seed: int, amt: float, w: int = TW, h: int = TH) -> np.ndarray:
+    return np.random.default_rng(seed).uniform(-amt, amt, (h, w)).astype(np.float32)
 
 
 # ---------------------------------------------------------------------- structure
@@ -526,6 +529,68 @@ def build() -> dict[str, np.ndarray]:
     return {name: make().rgba() for name, make in ART.items()}
 
 
+# ---------------------------------------------------------------------- the painted pack
+
+# "derelict-colour": the same drawings in their own colours, for Texture colours = Own + lighting
+# / Own, unlit. Each image's greys run along a ramp from a dark colour to a light one, so shading
+# stays; things in BASE are flattened onto a solid colour (no transparency) - the game's
+# backgrounds don't show through them.
+RAMP = {
+    "wall": ((60, 28, 18), (205, 110, 60)), "hull": ((40, 40, 48), (150, 150, 170)),
+    "shuttle_hull": ((30, 50, 70), (200, 225, 240)),
+    "floor": ((60, 110, 110), (120, 200, 190)), "blood": ((90, 10, 10), (200, 30, 30)),
+    "corridor": ((90, 80, 20), (220, 190, 60)),
+    "door_closed": ((80, 60, 0), (255, 210, 40)), "door_open": ((60, 50, 10), (200, 170, 60)),
+    "door_broken": ((60, 20, 10), (200, 90, 40)),
+    "vent": ((20, 30, 30), (140, 220, 200)), "duct": ((20, 20, 40), (90, 90, 160)),
+    "duct_seen": ((30, 30, 60), (160, 160, 230)), "resin": ((20, 40, 10), (120, 200, 60)),
+    "window": ((10, 30, 60), (140, 220, 255)), "shuttle_glass": ((10, 30, 60), (140, 220, 255)),
+    "machinery": ((40, 40, 30), (190, 180, 120)), "pipes": ((40, 25, 10), (220, 140, 60)),
+    "tankage": ((20, 40, 30), (110, 190, 150)), "bay_door": ((30, 30, 30), (255, 200, 0)),
+    "dock_pad": ((20, 30, 40), (120, 200, 255)),
+    "bunk": ((40, 30, 50), (180, 150, 220)), "table": ((50, 35, 20), (190, 140, 90)),
+    "desk": ((50, 35, 20), (190, 140, 90)), "gurney": ((40, 50, 50), (220, 235, 235)),
+    "crate": ((50, 40, 10), (210, 170, 80)), "plant": ((10, 40, 10), (90, 230, 90)),
+    "cryo": ((20, 40, 60), (190, 240, 255)), "tank": ((10, 50, 40), (120, 255, 200)),
+    "reactor": ((60, 10, 0), (255, 180, 60)), "interlock": ((40, 20, 40), (230, 120, 230)),
+    "reactor_console": ((60, 10, 10), (255, 90, 90)), "lift": ((20, 40, 20), (140, 255, 140)),
+    "save": ((40, 30, 0), (255, 230, 120)), "junction": ((10, 30, 50), (100, 190, 255)),
+    "terminal": ((10, 40, 20), (120, 255, 150)), "console": ((20, 30, 50), (140, 190, 255)),
+    "locker": ((30, 40, 50), (150, 180, 210)), "vending": ((50, 10, 40), (255, 120, 220)),
+    "clamp_panel": ((50, 40, 0), (255, 220, 80)), "shuttle": ((30, 40, 50), (220, 230, 240)),
+    "conduit": ((40, 40, 0), (240, 240, 80)), "medstation": ((100, 10, 10), (255, 240, 240)),
+    "player": ((10, 50, 70), (90, 230, 255)), "remnant": ((10, 20, 5), (170, 255, 90)),
+    "drone": ((40, 40, 60), (230, 230, 255)), "drone_dead": ((30, 30, 40), (120, 120, 140)),
+    "body": ((50, 5, 5), (200, 70, 60)), "fire": ((150, 30, 0), (255, 240, 80)),
+    "fire2": ((140, 20, 0), (255, 200, 60)), "noisemaker": ((50, 40, 0), (255, 220, 60)),
+    "fuel": ((60, 20, 0), (255, 130, 40)), "flare": ((80, 0, 0), (255, 90, 60)),
+    "amber_card": ((60, 40, 0), (255, 190, 40)), "red_card": ((60, 0, 0), (255, 60, 60)),
+    "emp": ((10, 20, 60), (120, 170, 255)), "flamer": ((60, 30, 0), (255, 150, 40)),
+    "medkit": ((100, 10, 10), (255, 240, 240)), "battery": ((10, 40, 10), (130, 255, 120)),
+    "tracker": ((10, 40, 30), (100, 255, 190)),
+}
+BASE = {"floor": (30, 36, 38), "blood": (30, 36, 38), "corridor": (26, 26, 20)}
+
+
+def paint(name: str, rgba: np.ndarray) -> np.ndarray:
+    """A grey image from build() in its own colours (RAMP), solid if it has a BASE."""
+    dark, light = (np.array(c, np.float32) for c in RAMP.get(name, ((40, 40, 40), (220, 220, 220))))
+    v = rgba[..., :1].astype(np.float32) / 255
+    a = rgba[..., 3:4].astype(np.float32) / 255
+    rgb = dark + (light - dark) * v
+    out = np.empty_like(rgba)
+    if name in BASE:
+        rgb = rgb * a + np.array(BASE[name], np.float32) * (1 - a)
+        a = np.ones_like(a)
+    out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+    out[..., 3] = (a[..., 0] * 255).astype(np.uint8)
+    return out
+
+
+def build_painted() -> dict[str, np.ndarray]:
+    return {name: paint(name, rgba) for name, rgba in build().items()}
+
+
 def preview(art: dict[str, np.ndarray], out: Path) -> None:
     """Each image on its in-game background, tinted by its in-game colour, 3x size."""
     from game import tiles as T
@@ -553,12 +618,14 @@ def main() -> None:
             print(f"{name + '.png':24} {desc}")
         return
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    out = (Path(args[0]) if args else ROOT / "textures") / "derelict"
-    out.mkdir(parents=True, exist_ok=True)
+    base = Path(args[0]) if args else ROOT / "textures"
     art = build()
-    for name, rgba in art.items():
-        Image.fromarray(rgba, "RGBA").save(out / f"{name}.png")
-    print(f"wrote {len(art)} images to {out}")
+    for pack, images in (("derelict", art), ("derelict-colour", build_painted())):
+        out = base / pack
+        out.mkdir(parents=True, exist_ok=True)
+        for name, rgba in images.items():
+            Image.fromarray(rgba, "RGBA").save(out / f"{name}.png")
+        print(f"wrote {len(images)} images to {out}")
     for a in sys.argv[1:]:
         if a.startswith("--preview="):            # not in textures/, or it'd be read as art
             preview(art, Path(a.split("=", 1)[1]))
