@@ -106,7 +106,7 @@ def captain_logs(rng, c, override: str) -> list[tuple[str, str]]:
     return [
         (f"{stamp(rng, 219)} Captain's log", (
             f"Captain {cap}. We are not taking this thing home. I've told the company. "
-            "They've told me what happens to my pension, my licence, my family's "
+            "They've told me what happens to my pension, my license, my family's "
             "settlement. I don't care anymore.")),
         (f"{stamp(rng, 219)} SELF-DESTRUCT AUTHORIZATION", (
             "Reactor overload sequence - command authorization.\n\n"
@@ -252,7 +252,7 @@ SCIENTIST = [
     "Yesterday, a tissue sample from the moon below was tested against human blood, even though I explicitly told "
     "{surname} not to use our own blood and use the mice instead, he was so excited he forgot to log the tools out.",
     "This morning, the sample had developed something resembling a vascular system, however it consumed the way a slime "
-    "mold would, but there was no reaction to external stimuli, it only reacted to protiens enriched in an oxygen environment.\n"
+    "mold would, but there was no reaction to external stimuli, it only reacted to proteins enriched in an oxygen environment.\n"
     "Dr. {surname} believes this is merely an adaptive response.\n"
     "I am less convinced. Our deadline was pulled and we have 2 cycles to turn around and head back. I don't want to bother "
     "the commander with this but I should've told them about its resistance to cryogenics, we don't have long term storage "
@@ -260,13 +260,13 @@ SCIENTIST = [
     "I have requested that we discontinue live exposure testing.",
     ("Private research log - medical ward",
      "I found the remains of the missing personnel in the specimen's chamber.\n"
-     "They were discovered in the vents outside the captains quarters, obviously everyones on their toes. "
-     "We held a couple people in the brig for hiding medical supplies and makeshift emps in their rooms. "
-     "Anyways, my analysis was that whatever kind of biology we're looking at here is agressive, the "
-     "way it tore through bone like it was butter, comeplete dissregard for the size and shape of artaries.\n"
-     "There were no identifable limbs. No real organs. It was a mass of human tissue glued together by green something, "
-     "only vaguely human. After we quarentied the area, I held a sample myself, "
-     "after awhile the green resin like substance fell apart. I never did find out why.\n"
+     "They were discovered in the vents outside the captain's quarters, obviously everyone's on their toes. "
+     "We held a couple people in the brig for hiding medical supplies and makeshift EMPs in their rooms. "
+     "Anyways, my analysis was that whatever kind of biology we're looking at here is aggressive, the "
+     "way it tore through bone like it was butter, complete disregard for the size and shape of arteries.\n"
+     "There were no identifiable limbs. No real organs. It was a mass of human tissue glued together by green something, "
+     "only vaguely human. After we quarantined the area, I held a sample myself, "
+     "after a while the green resin like substance fell apart. I never did find out why.\n"
      "It had faces. It had her face.\n"
      "Not complete faces. A jaw, bones in impossible shapes, there was something keeping it alive. "
      "Something inteligent.\n"
@@ -359,11 +359,11 @@ MECHANIC = [
     ("Unsent message",
      "I think it remembers them.\n"
      "Not their memories. Not their thoughts.\n"
-     "It mimics them, Its getting better at it.\n"
+     "It mimics them, it's getting better at it.\n"
      "When I saw them pick up {engineer}'s body, I swear I saw something I-\n"
      "It has started recreating sounds recorded throughout the station. Conversations. Emergency "
      "announcements. Personal logs.\n"
-     "Last night, I heard my wife calling my name through my wall, theres just empty space out there.\n"
+     "Last night, I heard my wife calling my name through my wall, there's just empty space out there.\n"
      "My wife died eleven years ago!\n"
      "I checked the recording archives inside my room. And exterior cameras.\n"
      "There was no recording of her voice. Nothing out there.\n"
