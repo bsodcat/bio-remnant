@@ -503,7 +503,7 @@ class DeathScreen(State):
         super().__init__(app)
         self.t0 = app.t
         rows = []
-        if save.exists():
+        if save.belongs_to(self.engine):              # not a save left by an earlier run
             rows.append(Row("Reload last comm-station save", "load"))
         rows.append(Row("Restart this ship (same seed)", "restart"))
         rows.append(Row("Return to title", "title"))

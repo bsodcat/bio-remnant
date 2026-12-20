@@ -2,6 +2,10 @@
 
 The whole Engine is pickled and zlib-compressed. Decks drop their tcod caches (pathfinding
 graph, light maps, noise generator) when pickled and rebuild them on first use.
+
+The file is MAGIC + the playthrough's run id (32 hex chars) + the compressed pickle, so the
+death screen can tell whether the save belongs to the run that just died without unpickling
+it. Saves from before run ids (OLD_MAGIC, no id) count as the run LEGACY.
 """
 from __future__ import annotations
 
@@ -12,7 +16,10 @@ from datetime import datetime
 
 from .config import data_dir, user_dir
 
-MAGIC = b"BIOR1"
+MAGIC = b"BIOR2"
+OLD_MAGIC = b"BIOR1"
+ID_LEN = 32
+LEGACY = "legacy"
 
 
 def path():
@@ -46,7 +53,8 @@ def saved_label() -> str | None:
 def save(engine) -> bool:
     try:
         engine.stats["saves"] += 1
-        blob = MAGIC + zlib.compress(pickle.dumps(engine, protocol=pickle.HIGHEST_PROTOCOL), 6)
+        rid = run_of(engine).encode("ascii").ljust(ID_LEN)[:ID_LEN]
+        blob = MAGIC + rid + zlib.compress(pickle.dumps(engine, protocol=pickle.HIGHEST_PROTOCOL), 6)
         tmp = path().with_suffix(".tmp")
         tmp.write_bytes(blob)
         tmp.replace(path())
@@ -58,15 +66,45 @@ def save(engine) -> bool:
 def load():
     try:
         blob = path().read_bytes()
-        if not blob.startswith(MAGIC):
+        if blob.startswith(MAGIC):
+            body = blob[len(MAGIC) + ID_LEN:]
+        elif blob.startswith(OLD_MAGIC):
+            body = blob[len(OLD_MAGIC):]
+        else:
             return None
-        engine = pickle.loads(zlib.decompress(blob[len(MAGIC):]))
+        engine = pickle.loads(zlib.decompress(body))
+        if not hasattr(engine, "run_id"):              # pickled before run ids
+            engine.run_id = LEGACY
         engine.requests = []
         engine.ripples = []
         engine.update_fov()
         return engine
     except Exception:
         return None
+
+
+def run_of(engine) -> str:
+    return getattr(engine, "run_id", LEGACY)
+
+
+def saved_run() -> str | None:
+    """The run id of the playthrough that wrote the save, or None with no (readable) save."""
+    try:
+        with path().open("rb") as f:
+            head = f.read(len(MAGIC) + ID_LEN)
+    except OSError:
+        return None
+    if head.startswith(MAGIC) and len(head) == len(MAGIC) + ID_LEN:
+        return head[len(MAGIC):].decode("ascii", "replace").strip()
+    if head.startswith(OLD_MAGIC):
+        return LEGACY
+    return None
+
+
+def belongs_to(engine) -> bool:
+    """Is there a save, written by this playthrough? A new game, or a restart of the same ship,
+    has none of its own until it reaches a comm station, even if an older run's save is there."""
+    return saved_run() == run_of(engine)
 
 
 def delete() -> None:

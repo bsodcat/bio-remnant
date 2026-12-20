@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import math
 import random
+import uuid
 
 import numpy as np
 import tcod
@@ -65,6 +66,9 @@ def dilate_secret(secret: np.ndarray) -> np.ndarray:
 class Engine:
     def __init__(self, seed: int, difficulty: str = "Hardened"):
         self.seed, self.difficulty = seed, difficulty
+        # this playthrough, so dying only offers a save it wrote (save.belongs_to); a restart of
+        # the same seed is a new playthrough. Not from self.rng: seeds must build the same ships
+        self.run_id = uuid.uuid4().hex
         self.rng = random.Random(seed ^ 0x5EED)
         self.ship, info = shipgen.generate(seed, difficulty)
         self.crew, self.codes = info["crew"], info["codes"]
