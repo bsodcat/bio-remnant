@@ -129,10 +129,11 @@ The screenshots and GIFs are rendered headless from the real game screens (no wi
   - *Own + lighting*: your images keep their own colors, darkened by the ship's lighting.
   - *Own, unlit*: your own colors at full brightness wherever you can see.
 
-  Remembered areas are dimmed in every mode. Four sample packs are included: *derelict*
+  Remembered areas are dimmed in every mode. Five sample packs are included: *derelict*
   (16x32) and *station32* (32x32) in grays for Game tint, and *derelict-color* and
   *station32-color*, the same drawings painted in their own colors for the Own modes. They're
-  drawn by `python tools/texture_pack.py` and `python tools/texture_pack32.py`. Scaling is crisp nearest-neighbor by default; Options > Display > Smooth
+  drawn by `python tools/texture_pack.py` and `python tools/texture_pack32.py`. The fifth,
+  *station32-detail* (32x32), is mostly hand-painted grimy, worn metal for the Own modes. Scaling is crisp nearest-neighbor by default; Options > Display > Smooth
   scaling turns on bilinear filtering.
 - **Full mouse support**: click to walk (with path preview), click to interact, a right-click
   context menu, hover tooltips, clickable HUD slots, menus that follow hover, and wheel
