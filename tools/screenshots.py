@@ -95,6 +95,8 @@ body = next(c for c in d.containers if any(k == "splicer" for k, _ in c.contents
 walk_to(e, next((body.x + dx, body.y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)
                 if (dx or dy) and d.walkable(body.x + dx, body.y + dy)))
 e.interact((body.x, body.y))
+if not e.player.has("tracker"):                    # some ships drop it in another room
+    e.gain("tracker", 1)
 e.gain("noisemaker", 2)
 e.gain("flare", 1)
 e.toggle_tracker()

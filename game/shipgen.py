@@ -943,6 +943,7 @@ def code4(rng: random.Random) -> str:
 
 
 DRONES = {"Survivor": (1, 1, 2), "Hardened": (2, 2, 3), "Nightmare": (3, 3, 4)}
+TRACKER_ELSEWHERE = 0.4      # chance the motion tracker lies in an open room on Deck B, not on the orderly
 
 
 def base_deck(letter: str, rng: random.Random) -> Gen | None:
@@ -1020,6 +1021,22 @@ def stock_hidden(g: Gen, crew: dict, role: str) -> None:
             g.place_item(room, "medkit")
 
 
+def drop_tracker(g: Gen, trng: random.Random) -> None:
+    """Leave the motion tracker on the floor of a random open room on Deck B: no lock, no role in
+    the objective chain, not a vent-only hideout, so it's always reachable once you're out of
+    quarantine. Picked with trng, never the ship's generator."""
+    d = g.d
+    rooms = [r for r in d.rooms if r.kind != "void" and r.lock == "none" and not r.tag]
+    for room in trng.sample(rooms, len(rooms)):
+        cells = [c for c in room.cells() if d.tiles[c] in (T.FLOOR, T.BLOOD, T.RESIN)
+                 and not d.item_at(*c) and not d.container_at(*c)]
+        if cells:
+            d.items.append(Item.make("tracker", *trng.choice(cells), 1))
+            return
+    # nowhere free (never seen): it stays with the orderly
+    next(c for c in d.containers if any(k == "splicer" for k, _ in c.contents)).contents.append(("tracker", 1))
+
+
 # ---------------------------------------------------------------------- the three decks
 
 def plan_b(rng, crew, diff, codes, pads) -> tuple[Deck, dict]:
@@ -1051,8 +1068,11 @@ def plan_b(rng, crew, diff, codes, pads) -> tuple[Deck, dict]:
     d.systems.append(System("lift", "Cargo Lift", 2, False, "Powers the cargo lift down to Engineering."))
     d.breaker_ok = False
 
-    # the start room: a dead orderly with the splicer + tracker
-    g.place_body(start, [("splicer", 1), ("tracker", 1), ("battery", 1)],
+    # the start room: a dead orderly with the splicer (+ the tracker, unless it was dropped elsewhere).
+    # The tracker's roll and spot use their own generator, so a seed still builds the same ship.
+    trng = random.Random(f"tracker|{d.seed}")
+    dropped = trng.random() < TRACKER_ELSEWHERE
+    g.place_body(start, [("splicer", 1)] + ([] if dropped else [("tracker", 1)]) + [("battery", 1)],
                  note=lore.body_note(rng, crew, "tech1",
                                      "Got the splicer working. Hold it to a lockdown panel and match "
                                      "the signal glyphs before the window closes. If it's close, "
@@ -1098,6 +1118,8 @@ def plan_b(rng, crew, diff, codes, pads) -> tuple[Deck, dict]:
         g.place_body(room, [(rng.choice(["noisemaker", "flare", "battery", "medkit"]), 1)],
                      note=pads.note(role, room.name), name=f"body of {who[role]}")
     stock_hidden(g, crew, "scientist2")
+    if dropped:
+        drop_tracker(g, trng)
     # stand up right beside the pod / gurney you woke in
     bed = T.CRYO if wake == "cryo" else T.GURNEY
     free = [c for c in g.free_floor(start) if not d.container_at(*c)]
