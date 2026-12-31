@@ -2,9 +2,10 @@
 
     python tools/build_audio.py
 
-The music (tools/ambient.py) and effects (tools/sfx.py) are synthesized with numpy + scipy,
-which the game itself doesn't need: this renders them once, with the same seeds as the
-listening tests, and downsamples to 22.05 kHz 16-bit WAV (the stdlib `wave` module reads them;
+The music (tools/ambient.py) and effects (tools/sfx.py) are synthesized with numpy + scipy;
+the physical effects (doors, fire, footsteps...) are then replaced by edits of CC0 recordings
+(tools/sfx_found.py, needs ffmpeg). The game itself needs none of
+that: this renders them once, with the same seeds as the listening tests, and downsamples to 22.05 kHz 16-bit WAV (the stdlib `wave` module reads them;
 SDL resamples to the sound card). Loops are resampled circularly so their seams stay seamless.
 """
 from __future__ import annotations
@@ -20,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import ambient  # noqa: E402
 import sfx  # noqa: E402
+import sfx_found  # noqa: E402
 
 OUT = HERE.parent / "audio"
 RATE = 22050
@@ -49,7 +51,8 @@ def main() -> None:
         print("music", name)
     for name, fn in sfx.EFFECTS.items():               # same order + rng as the listening test
         write(OUT / "sfx" / f"{name}.wav", fn(), loop=False)
-    print(f"{len(sfx.EFFECTS)} effects")
+    sfx_found.build(OUT / "sfx")                       # after all of them: it matches their loudness
+    print(f"{len(sfx.EFFECTS)} effects, {len(sfx_found.EFFECTS)} from recordings")
     total = sum(p.stat().st_size for p in OUT.rglob("*.wav")) / 1e6
     print(f"audio/: {total:.1f} MB")
 

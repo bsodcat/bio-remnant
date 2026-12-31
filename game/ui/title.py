@@ -136,7 +136,7 @@ ABOUT = f"""{{h|BIO-REMNANT}}  v{__version__}
 A survival-horror stealth roguelike. You are the last living crew member of the deep-salvage ship {{p|DSV CALDERA VANE}}, and the thing they brought back from Kessra IV is loose in the ducts. {{d|You can't kill it.}} Hack your way through a locked-down ship, {{g|arm the reactor's self-destruct}}, and reach the shuttle before it goes up. Every run builds a new ship around the same three decks.
 
 {{h|FROM THE DEV}}
-Made by {{k|bsodcat}} with {{i|python-tcod}}. Every piece of music and every sound effect is synthesized from scratch - no samples. The game is still growing: new lore, rooms and systems arrive with each release.
+Made by {{k|bsodcat}} with {{i|python-tcod}}. The music and the electronic sounds are synthesized from scratch; the physical sound effects are edited from public domain (CC0) clips. The game is still growing: new lore, rooms and systems arrive with each release.
 
 {{h|QUESTIONS, COMMENTS, BUG REPORTS}}
 I'd love to hear from you about anything in the game: what scared you, what broke, what you wish it did. Leave a comment on the {{p|itch.io page}}, or open an issue on {{p|GitHub}}. For a bug, please say what you were doing and attach {{i|crash.log}} if there is one (it's in {{i|%APPDATA%\\BIO-REMNANT}} on Windows, {{i|~/.bio-remnant}} on Mac and Linux).

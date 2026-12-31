@@ -165,8 +165,9 @@ The screenshots and GIFs are rendered headless from the real game screens (no wi
 
 ## Sound
 
-All music and sound effects are synthesized from scratch, with no samples, and played through tcod's SDL
-audio (`game/audio.py`). Volumes are in Options.
+The music and the electronic sounds are synthesized from scratch. The physical effects (doors, fire,
+footsteps, switches) are edited together from public domain (CC0) clips, listed in
+`tools/sfx_src/SOURCES.txt`. It all plays through tcod's SDL audio (`game/audio.py`). Volumes are in Options.
 
 - **Music follows the situation**, crossfading between seamless 90 s loops:
   - **Menus:** quiet strings, with every 5 minutes a minute of the reactor cue.
@@ -176,8 +177,10 @@ audio (`game/audio.py`). Volumes are in Options.
 - **Sound effects** for menus, terminals, hacks, keypads, doors, lockers, vents, the tracker, every item,
   and the custodians' robot voices. Effects out on the deck are panned and fade with distance.
 
-The sounds are rendered into `audio/` by `python tools/build_audio.py` (needs `scipy`; the game doesn't).
-To audition them: `python tools/ambient.py play title` or `python tools/sfx.py play`.
+The sounds are rendered into `audio/` by `python tools/build_audio.py` (needs `scipy` and `ffmpeg`; the game
+doesn't).
+To audition them: `python tools/ambient.py play title` or `python tools/sfx.py play`
+(the synthesized versions).
 
 ## Fonts
 
